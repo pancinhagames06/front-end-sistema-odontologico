@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* Modo escuro controlado pela classe "dark" no <html> (ThemeProvider). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Tokens visuais (seção 1.2 da especificação).
+ * Correspondência com os nomes da especificação:
+ *   --color-background → canvas   | --color-border → line | --color-text → ink
+ *   --color-primary / -hover / surface / soft / muted / success mantêm o nome.
+ * Ajustes de contraste (permitidos pela seção 1.2): muted e success levemente escurecidos
+ * para atingir 4,5:1 em texto pequeno sobre fundo branco/verde-água.
+ */
+@theme static {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-primary: #082f3d;
+  --color-primary-hover: #0d4050;
+  --color-on-primary: #ffffff;
+  --color-header: #082f3d;
+  --color-canvas: #f3f7f8;
+  --color-surface: #ffffff;
+  --color-soft: #eaf4f2;
+  --color-line: #dce7e9;
+  --color-field: #7d949e; /* borda de campos: 3:1 (WCAG 1.4.11), mais escura que as divisórias */
+  --color-ink: #102f3d;
+  --color-muted: #566f7b;
+  --color-success: #2a7a70;
+  --color-danger: #b42318;
+  --color-danger-hover: #912018;
+  --color-danger-soft: #fef3f2;
+  --color-focus: #1b7f8c;
+
+  --radius-card: 10px;
+  --radius-control: 6px;
+  --container-content: 70rem; /* 1120px */
+}
+
+@layer base {
+  /* Modo escuro: preserva a identidade azul-marinho/verde-água sem inverter as cores. */
+  .dark {
+    --color-primary: #2f8278;
+    --color-primary-hover: #276d65;
+    --color-header: #04141b;
+    --color-canvas: #071a22;
+    --color-surface: #0d2630;
+    --color-soft: #123541;
+    --color-line: #24424e;
+    --color-field: #5d7986;
+    --color-ink: #e8f2f4;
+    --color-muted: #9bb2bc;
+    --color-success: #5cc4b5;
+    --color-danger: #ff9b92;
+    --color-danger-hover: #ffb4ad;
+    --color-danger-soft: #3a1a1d;
+    --color-focus: #6fd3c6;
+  }
+
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

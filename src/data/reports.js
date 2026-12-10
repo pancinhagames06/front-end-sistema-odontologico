@@ -1,0 +1,43 @@
+export const reports = [
+  {
+    id: 'report-001',
+    title: 'Avaliação inicial',
+    category: 'Avaliação',
+    patientId: 'patient-01',
+    dentistId: 'dentist-01',
+    organizationId: 'clinic-01',
+    createdAt: '2026-11-09',
+    assessment:
+      'Realizado levantamento inicial das informações da cliente e registro das necessidades relatadas para acompanhamento odontológico.',
+    observations:
+      'Orientações de higiene bucal reforçadas. As próximas condutas deverão ser definidas pelo profissional responsável, conforme a avaliação clínica.',
+    selectedTeeth: [],
+    sharedWithPatient: true,
+  },
+  {
+    id: 'report-002',
+    title: 'Acompanhamento odontológico',
+    category: 'Acompanhamento',
+    patientId: 'patient-01',
+    dentistId: 'dentist-02',
+    organizationId: 'clinic-02',
+    createdAt: '2026-11-12',
+    assessment: 'Registro demonstrativo de acompanhamento realizado por outro profissional.',
+    observations: 'Retorno conforme orientação do dentista responsável.',
+    selectedTeeth: ['16', '26'],
+    sharedWithPatient: true,
+  },
+  {
+    id: 'report-003',
+    title: 'Avaliação preventiva',
+    category: 'Prevenção',
+    patientId: 'patient-02',
+    dentistId: 'dentist-01',
+    organizationId: 'clinic-01',
+    createdAt: '2026-11-14',
+    assessment: 'Registro demonstrativo de avaliação preventiva.',
+    observations: 'Manter acompanhamento periódico.',
+    selectedTeeth: ['11'],
+    sharedWithPatient: true,
+  },
+];
