@@ -1,3 +1,5 @@
+// "procedureId": procedimento ao qual o relatório pertence (null = consulta avulsa).
+// "contract": todo relatório é assinado pelo paciente (contrato padrão impresso e assinado no atendimento).
 export const reports = [
   {
     id: 'report-001',
@@ -6,6 +8,7 @@ export const reports = [
     patientId: 'patient-01',
     dentistId: 'dentist-01',
     organizationId: 'clinic-01',
+    procedureId: 'procedure-01',
     createdAt: '2026-11-09',
     assessment:
       'Realizado levantamento inicial das informações da cliente e registro das necessidades relatadas para acompanhamento odontológico.',
@@ -13,6 +16,7 @@ export const reports = [
       'Orientações de higiene bucal reforçadas. As próximas condutas deverão ser definidas pelo profissional responsável, conforme a avaliação clínica.',
     selectedTeeth: [],
     sharedWithPatient: true,
+    contract: { signed: true, signedAt: '2026-11-09', templateName: 'contrato-padrao.pdf' },
   },
   {
     id: 'report-002',
@@ -21,11 +25,13 @@ export const reports = [
     patientId: 'patient-01',
     dentistId: 'dentist-02',
     organizationId: 'clinic-02',
+    procedureId: null,
     createdAt: '2026-11-12',
     assessment: 'Registro demonstrativo de acompanhamento realizado por outro profissional.',
     observations: 'Retorno conforme orientação do dentista responsável.',
     selectedTeeth: ['16', '26'],
     sharedWithPatient: true,
+    contract: { signed: true, signedAt: '2026-11-12', templateName: null },
   },
   {
     id: 'report-003',
@@ -34,10 +40,27 @@ export const reports = [
     patientId: 'patient-02',
     dentistId: 'dentist-01',
     organizationId: 'clinic-01',
+    procedureId: null,
     createdAt: '2026-11-14',
     assessment: 'Registro demonstrativo de avaliação preventiva.',
     observations: 'Manter acompanhamento periódico.',
     selectedTeeth: ['11'],
     sharedWithPatient: true,
+    contract: { signed: true, signedAt: '2026-11-14', templateName: 'contrato-padrao.pdf' },
+  },
+  {
+    id: 'report-004',
+    title: 'Primeira sessão de clareamento',
+    category: 'Acompanhamento',
+    patientId: 'patient-01',
+    dentistId: 'dentist-01',
+    organizationId: 'clinic-01',
+    procedureId: 'procedure-01',
+    createdAt: '2026-11-23',
+    assessment: 'Sessão demonstrativa de clareamento realizada sem intercorrências. Sensibilidade leve relatada ao final.',
+    observations: 'Evitar alimentos e bebidas com corantes por 48 horas. Retorno em 15 dias.',
+    selectedTeeth: ['13', '12', '11', '21', '22', '23'],
+    sharedWithPatient: true,
+    contract: { signed: true, signedAt: '2026-11-23', templateName: 'contrato-padrao.pdf' },
   },
 ];

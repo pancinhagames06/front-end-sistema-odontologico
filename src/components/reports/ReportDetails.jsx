@@ -1,14 +1,17 @@
-import { Calendar, Tag } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Calendar, ClipboardList, PenLine, Tag } from 'lucide-react';
 import { getToothInfo } from '../../data/teeth.js';
 import { Badge } from '../ui/Badge.jsx';
 import { Card } from '../ui/Card.jsx';
 import { PatientIdentityCard } from '../patients/PatientIdentityCard.jsx';
 import { Odontogram } from './Odontogram.jsx';
 import { formatDateLong } from '../../utils/formatters.js';
+import { ContractStatus } from '../contracts/ContractSignature.jsx';
 
 // Leitura do relatório (profissional e paciente). Mostra só o conteúdo destinado à leitura.
 // "actions" é um espaço opcional para controles do profissional (ex.: compartilhar com o paciente).
-export function ReportDetails({ report, patient, dentist, organization, audience = 'professional', actions }) {
+// "procedure": procedimento ao qual o relatório pertence (ausente = consulta avulsa); o profissional ganha o link.
+export function ReportDetails({ report, patient, dentist, organization, procedure, audience = 'professional', actions }) {
   const teeth = report.selectedTeeth ?? [];
   const sectionTitle = 'text-base font-semibold text-ink';
 
@@ -37,6 +40,29 @@ export function ReportDetails({ report, patient, dentist, organization, audience
               {report.sharedWithPatient ? 'Compartilhado com o paciente' : 'Ainda não compartilhado com o paciente'}
             </Badge>
           )}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <ClipboardList aria-hidden="true" className="size-4" />
+            {procedure ? (
+              <>
+                Procedimento:{' '}
+                {audience === 'professional' ? (
+                  <Link to={`/procedimentos/${procedure.id}`} className="font-medium text-ink underline underline-offset-4">
+                    {procedure.title}
+                  </Link>
+                ) : (
+                  <span className="font-medium text-ink">{procedure.title}</span>
+                )}
+              </>
+            ) : (
+              'Consulta avulsa'
+            )}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <PenLine aria-hidden="true" className="size-4" />
+            <ContractStatus contract={report.contract} />
+          </span>
         </div>
         {actions && <div className="mt-4">{actions}</div>}
       </header>

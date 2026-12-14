@@ -19,7 +19,7 @@ import { getReportsForAdmin, sortReportsByDateDesc } from '../utils/reportAccess
 export default function AdminReportsPage() {
   usePageTitle('Relatórios');
   const { user: admin } = useAuth();
-  const { reports, patients, dentists, organizations } = useData();
+  const { reports, patients, dentists, organizations, procedures } = useData();
   const [patientId, setPatientId] = useState('');
   const [dentistId, setDentistId] = useState('');
   const [orgId, setOrgId] = useState(admin.organizationId);
@@ -44,6 +44,7 @@ export default function AdminReportsPage() {
   const clear = () => { setPatientId(''); setDentistId(''); setFrom(''); setTo(''); setShared(''); };
   const hasFilters = Boolean(patientId || dentistId || from || to || shared);
   const nameOf = (list, id) => list.find((i) => i.id === id)?.name ?? '—';
+  const nameOfProcedure = (id) => procedures.find((p) => p.id === id)?.title ?? '—';
 
   return (
     <>
@@ -123,6 +124,8 @@ export default function AdminReportsPage() {
                 ['Organização', nameOf(organizations, selected.organizationId)],
                 ['Data de registro', formatDateLong(selected.createdAt)],
                 ['Categoria', selected.category ?? '—'],
+                ['Procedimento', selected.procedureId ? nameOfProcedure(selected.procedureId) : 'Consulta avulsa'],
+                ['Contrato', selected.contract?.signed ? `Assinado pelo paciente em ${formatDateShort(selected.contract.signedAt)}` : 'Não registrado'],
                 ['Dentes registrados', selected.selectedTeeth?.length ? selected.selectedTeeth.join(', ') : 'Nenhum'],
                 ['Compartilhamento', selected.sharedWithPatient ? 'Compartilhado com o paciente' : 'Ainda não compartilhado'],
               ].map(([k, v]) => (

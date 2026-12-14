@@ -14,7 +14,7 @@ import { canClientViewReport } from '../utils/reportAccess.js';
 export default function ClientReportDetailsPage() {
   const { reportId } = useParams();
   const { user } = useAuth();
-  const { reports, patients, dentists, organizations } = useData();
+  const { reports, patients, dentists, organizations, procedures } = useData();
 
   const report = reports.find((r) => r.id === reportId);
   const allowed = canClientViewReport(report, user);
@@ -43,6 +43,7 @@ export default function ClientReportDetailsPage() {
         patient={patient}
         dentist={dentists.find((d) => d.id === report.dentistId)}
         organization={organizations.find((o) => o.id === report.organizationId)}
+        procedure={procedures.find((p) => p.id === report.procedureId)}
         audience="client"
       />
     </>

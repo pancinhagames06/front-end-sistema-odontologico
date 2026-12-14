@@ -17,7 +17,7 @@ export default function ReportDetailsPage() {
   const { reportId } = useParams();
   const location = useLocation();
   const { user } = useAuth();
-  const { reports, patients, dentists, organizations, setReportShared } = useData();
+  const { reports, patients, dentists, organizations, procedures, setReportShared } = useData();
   const [feedback, setFeedback] = useState(null);
 
   const report = reports.find((r) => r.id === reportId);
@@ -41,6 +41,7 @@ export default function ReportDetailsPage() {
   const canEdit = canDentistEditReport(user, report, patient);
   const dentist = dentists.find((d) => d.id === report.dentistId);
   const organization = organizations.find((o) => o.id === report.organizationId);
+  const procedure = procedures.find((p) => p.id === report.procedureId);
 
   function toggleShared() {
     const result = setReportShared(user, report.id, !report.sharedWithPatient);
@@ -53,7 +54,11 @@ export default function ReportDetailsPage() {
 
   return (
     <>
-      <BackLink to={`/pacientes/${patient.id}/relatorios`}>Relatórios do cliente</BackLink>
+      {procedure ? (
+        <BackLink to={`/procedimentos/${procedure.id}`}>{procedure.title}</BackLink>
+      ) : (
+        <BackLink to={`/pacientes/${patient.id}/relatorios`}>Relatórios do cliente</BackLink>
+      )}
       {location.state?.updated && !feedback && (
         <Alert tone="success" title="Relatório atualizado com sucesso." className="mb-6" />
       )}
@@ -68,6 +73,7 @@ export default function ReportDetailsPage() {
         patient={patient}
         dentist={dentist}
         organization={organization}
+        procedure={procedure}
         audience="professional"
         actions={
           canEdit ? (

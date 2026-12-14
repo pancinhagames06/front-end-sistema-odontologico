@@ -22,9 +22,9 @@ export default function HomePage() {
       <PageHeader
         eyebrow="Página inicial"
         title="Bem-vindo ao seu espaço de cuidado."
-        subtitle="Seus pacientes e as preferências do sistema, a um clique."
+        subtitle="Seus pacientes, procedimentos e as preferências do sistema, a um clique."
       />
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         <AccessCard
           eyebrow="Pacientes"
           title="Cuidado começa por aqui."
@@ -33,9 +33,16 @@ export default function HomePage() {
           action="Acessar pacientes"
         />
         <AccessCard
+          eyebrow="Procedimentos"
+          title="Tratamentos em etapas."
+          text="Agrupe os relatórios de cada acompanhamento de um mesmo tratamento, com o contrato assinado no início."
+          to="/procedimentos"
+          action="Ver procedimentos"
+        />
+        <AccessCard
           eyebrow="Configuração"
           title="Tudo do seu jeito."
-          text="Ajuste as preferências do sistema: dados da conta, segurança do acesso e aparência da interface."
+          text="Ajuste as preferências do sistema: dados da conta, contrato padrão, segurança do acesso e aparência da interface."
           to="/configuracoes"
           action="Abrir configurações"
         />

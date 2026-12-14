@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { Check, Circle } from 'lucide-react';
+import { Check, Circle, ExternalLink, FileText, Printer, Upload } from 'lucide-react';
 import { Alert } from '../components/ui/Alert.jsx';
 import { Avatar } from '../components/ui/Avatar.jsx';
 import { Button } from '../components/ui/Button.jsx';
@@ -9,6 +9,9 @@ import { Input } from '../components/ui/Input.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 import { useTheme } from '../hooks/useTheme.js';
+import { useContractTemplate } from '../hooks/useContractTemplate.js';
+import { Modal } from '../components/ui/Modal.jsx';
+import { formatFileSize, printPdf } from '../utils/pdf.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { resizeImageToDataUrl } from '../utils/image.js';
 import { ROLE_LABELS } from '../utils/permissions.js';
@@ -196,6 +199,116 @@ function PasswordSection() {
   );
 }
 
+// Somente dentistas: PDF do contrato padrão usado nos relatórios e nos procedimentos.
+function ContractSection() {
+  const { user } = useAuth();
+  const { status, template, url, save, remove } = useContractTemplate(user.dentistId);
+  const fileRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+
+  async function onFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    setFeedback(null);
+    const replacing = Boolean(template);
+    const result = await save(file);
+    setBusy(false);
+    setFeedback(result.ok
+      ? { tone: 'success', text: replacing ? 'Contrato padrão substituído.' : 'Contrato padrão enviado.' }
+      : { tone: 'error', text: result.error });
+  }
+
+  async function onRemove() {
+    setConfirmRemove(false);
+    const result = await remove();
+    setFeedback(result.ok ? { tone: 'success', text: 'Contrato padrão removido.' } : { tone: 'error', text: result.error });
+  }
+
+  return (
+    <Section
+      title="Contrato padrão"
+      description="PDF impresso para o paciente assinar antes de cada relatório e no início de cada procedimento."
+    >
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        onChange={onFile}
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="Escolher PDF do contrato padrão"
+      />
+
+      {status === 'loading' ? (
+        <p role="status" className="text-sm text-muted">Carregando…</p>
+      ) : template ? (
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 rounded-card border border-line bg-soft p-4">
+            <FileText aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+            <div className="min-w-0">
+              <p className="font-medium break-words text-ink">{template.fileName}</p>
+              <p className="text-sm text-muted">
+                Enviado em {new Date(template.uploadedAt).toLocaleDateString('pt-BR')} · {formatFileSize(template.size)}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => printPdf(url)} disabled={!url}>
+              <Printer aria-hidden="true" className="size-4" />
+              Imprimir
+            </Button>
+            <a
+              href={url ?? undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-9 items-center justify-center gap-2 rounded-control border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink hover:bg-soft"
+            >
+              <ExternalLink aria-hidden="true" className="size-4" />
+              Abrir PDF
+              <span className="sr-only">(abre em nova aba)</span>
+            </a>
+            <Button variant="secondary" size="sm" loading={busy} onClick={() => fileRef.current?.click()}>
+              <Upload aria-hidden="true" className="size-4" />
+              Substituir PDF
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setConfirmRemove(true)}>Remover</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-field p-5">
+          <p className="text-sm text-muted">Nenhum contrato enviado. Envie um PDF de até 10 MB.</p>
+          <Button size="sm" loading={busy} onClick={() => fileRef.current?.click()}>
+            <Upload aria-hidden="true" className="size-4" />
+            Enviar PDF do contrato
+          </Button>
+        </div>
+      )}
+
+      {feedback && <Alert tone={feedback.tone} className="mt-4">{feedback.text}</Alert>}
+      <p className="mt-4 text-sm text-muted">
+        Demonstração: o PDF fica guardado apenas neste navegador. Relatórios e procedimentos já criados mantêm o registro da assinatura mesmo que o contrato seja trocado.
+      </p>
+
+      <Modal
+        open={confirmRemove}
+        onClose={() => setConfirmRemove(false)}
+        title="Remover o contrato padrão?"
+        description="Você poderá enviar outro PDF depois. As assinaturas já registradas não são afetadas."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirmRemove(false)}>Cancelar</Button>
+            <Button variant="danger" onClick={onRemove}>Remover</Button>
+          </>
+        }
+      />
+    </Section>
+  );
+}
+
 function AppearanceSection() {
   const { theme, toggleTheme } = useTheme();
   const dark = theme === 'dark';
@@ -224,11 +337,16 @@ function AppearanceSection() {
 
 export default function SettingsPage() {
   usePageTitle('Configurações');
+  const { user } = useAuth();
   return (
     <>
-      <PageHeader title="Configurações" subtitle="Dados da conta, segurança e aparência." />
+      <PageHeader
+        title="Configurações"
+        subtitle={user.role === 'dentist' ? 'Dados da conta, contrato padrão, segurança e aparência.' : 'Dados da conta, segurança e aparência.'}
+      />
       <div className="max-w-3xl space-y-6">
         <ProfileSection />
+        {user.role === 'dentist' && <ContractSection />}
         <EmailSection />
         <PasswordSection />
         <AppearanceSection />

@@ -64,6 +64,38 @@ export function getReportsForPatientAsDentist(reports, patients, patientId, user
   );
 }
 
+// ---- Procedimentos (dentista) ----------------------------------------------------------------
+
+// Qualquer dentista da clínica consulta os procedimentos da clínica, de pacientes no seu escopo.
+export function canDentistViewProcedure(user, procedure, patient) {
+  return Boolean(
+    user?.role === 'dentist' &&
+    procedure &&
+    procedure.organizationId === user.organizationId &&
+    canDentistViewPatient(user, patient),
+  );
+}
+
+// Editar dados, concluir e reabrir: somente o dentista responsável pelo procedimento.
+export function canDentistManageProcedure(user, procedure, patient) {
+  return Boolean(canDentistViewProcedure(user, procedure, patient) && procedure.dentistId === user.dentistId);
+}
+
+// Novos relatórios só entram em procedimentos em andamento da própria clínica.
+export function canDentistAddReportToProcedure(user, procedure, patient) {
+  return Boolean(canDentistViewProcedure(user, procedure, patient) && procedure.status === 'in_progress');
+}
+
+export function getProceduresForDentist(procedures, patients, user) {
+  return procedures.filter((procedure) =>
+    canDentistViewProcedure(user, procedure, patients.find((p) => p.id === procedure.patientId)));
+}
+
+export function getProceduresForPatientAsDentist(procedures, patients, patientId, user) {
+  const patient = patients.find((p) => p.id === patientId);
+  return procedures.filter((procedure) => procedure.patientId === patientId && canDentistViewProcedure(user, procedure, patient));
+}
+
 // ---- Administrador ---------------------------------------------------------------------------
 
 export function canAdminViewReport(admin, report) {

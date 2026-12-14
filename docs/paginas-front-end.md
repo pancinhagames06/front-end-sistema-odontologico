@@ -12,9 +12,9 @@ conteúdo, ações, validações e estados de tela. Back-end e API não fazem pa
 | Item | Descrição |
 |---|---|
 | Tecnologias | React 19, React Router 7, Tailwind CSS 4, ícones Lucide, Vite 6 |
-| Dados | Fictícios (`src/data/`), com alterações salvas no `localStorage` do navegador |
+| Dados | Fictícios (`src/data/`), com alterações salvas no `localStorage` do navegador; o PDF do contrato padrão fica no `IndexedDB` |
 | Perfis | **Dentista**, **Cliente** (paciente) e **Administrador** |
-| Total de páginas | 19 arquivos em `src/pages/` |
+| Total de páginas | 22 arquivos em `src/pages/` |
 | Carregamento | Todas as páginas são carregadas sob demanda (`lazy`), com estado de carregamento enquanto abrem |
 
 ### 1.1 Estrutura comum às páginas autenticadas
@@ -34,8 +34,8 @@ Todas as páginas, exceto o Login, são exibidas dentro do `AppLayout`:
 |---|---|---|
 | Início | Início | Painel |
 | Pacientes | Meus relatórios | Usuários |
-| Configuração | Configuração | Relatórios |
-| Sair | Sair | Configuração · Sair |
+| Procedimentos | Configuração | Relatórios |
+| Configuração · Sair | Sair | Configuração · Sair |
 
 ### 1.2 Proteção de rotas
 
@@ -63,7 +63,10 @@ Definida em `src/app/guards.jsx` e `src/utils/permissions.js`:
 | `/pacientes/:patientId` | Dados do cliente | Dentista |
 | `/pacientes/:patientId/anamnese` | Registrar / atualizar anamnese | Dentista |
 | `/pacientes/:patientId/relatorios` | Relatórios do cliente | Dentista |
-| `/pacientes/:patientId/relatorios/novo` | Novo relatório | Dentista |
+| `/pacientes/:patientId/relatorios/novo` | Novo relatório (aceita `?procedimento=<id>`) | Dentista |
+| `/pacientes/:patientId/procedimentos/novo` | Novo procedimento | Dentista |
+| `/procedimentos` | Procedimentos | Dentista |
+| `/procedimentos/:procedureId` | Detalhes do procedimento | Dentista |
 | `/relatorios/:reportId` | Leitura do relatório | Dentista |
 | `/relatorios/:reportId/editar` | Editar relatório | Dentista (responsável) |
 | `/cliente` | Início do cliente | Cliente |
@@ -121,8 +124,9 @@ O foco vai para o primeiro campo com erro.
 
 **Objetivo:** ponto de partida do profissional.
 
-**Conteúdo:** cabeçalho "Bem-vindo ao seu espaço de cuidado." e dois cartões de acesso:
+**Conteúdo:** cabeçalho "Bem-vindo ao seu espaço de cuidado." e três cartões de acesso:
 - **Pacientes** — "Cuidado começa por aqui." → botão *Acessar pacientes* (`/pacientes`).
+- **Procedimentos** — "Tratamentos em etapas." → botão *Ver procedimentos* (`/procedimentos`).
 - **Configuração** — "Tudo do seu jeito." → botão *Abrir configurações* (`/configuracoes`).
 
 ### 4.2 Pacientes — `/pacientes`
@@ -181,6 +185,8 @@ O foco vai para o primeiro campo com erro.
     gestação).
   - Histórico completo de saúde e odontológico.
   - Sem anamnese na clínica: "Anamnese não registrada", com acesso para registrá-la.
+- Cartão **Procedimentos**: procedimentos do paciente na clínica (status, início, nº de relatórios) e botão
+  *Novo procedimento*.
 - Cartão **Relatórios deste cliente** → botão *Acessar relatórios*.
 
 **Avisos de retorno:** "Paciente cadastrado com sucesso." ou "Anamnese salva com sucesso.", conforme a origem.
@@ -212,8 +218,8 @@ quando houver registro anterior.
 **Conteúdo**
 - Trilha (Dados do cliente › Relatórios), subtítulo "Um histórico de cuidado, sempre organizado."
 - Cartão de identificação do paciente e botão **Novo relatório**.
-- Lista **Relatórios salvos** com contador, do mais recente ao mais antigo, indicando se cada relatório está
-  compartilhado com o paciente. Cada item abre a leitura.
+- Lista **Relatórios salvos** com contador, do mais recente ao mais antigo. Cada item mostra o selo do procedimento ao
+  qual pertence (ou *Consulta avulsa*) e se ainda não foi compartilhado com o paciente. Cada item abre a leitura.
 
 **Estado vazio:** "Nenhum relatório registrado" + botão *Criar primeiro relatório*.
 
@@ -224,19 +230,28 @@ quando houver registro anterior.
 **Objetivo:** registrar as informações de um atendimento.
 
 **Conteúdo**
-- Link de volta para *Relatórios do cliente*, título e cartão de identificação do paciente.
+- Link de volta para *Relatórios do cliente* (ou para o procedimento, quando aberto a partir dele), título e cartão de
+  identificação do paciente.
+- **Tipo de atendimento**: campo *Procedimento* com a opção padrão **Consulta avulsa (sem procedimento)** e os
+  procedimentos **em andamento** do paciente na clínica. Assim o dentista agrupa o relatório em um tratamento ou registra
+  uma consulta de rotina sem agrupar. Sem procedimentos em andamento, o campo é substituído por um aviso com o link
+  *Criar um procedimento*. Com `?procedimento=<id>` na rota, o procedimento já vem selecionado.
 - **Dente do relatório** (padrão FDI, 32 dentes):
   - **Odontograma** clicável para selecionar um ou mais dentes, com barra mostrando a seleção atual.
   - **Identificação dos dentes**: seleção pelos quadrantes/identificadores, como alternativa ao desenho.
   - Em telas grandes, o odontograma fica à esquerda (fixo na rolagem) e a identificação à direita.
 - **Dados do relatório**: Título (até 120 caracteres), Conteúdo (até 5.000 caracteres) e a caixa
   **Compartilhar com o paciente** (marcada por padrão).
+- **Contrato do paciente** (obrigatório — ver seção 8): mostra o contrato padrão do dentista com os botões
+  *Imprimir contrato* e *Abrir PDF*, e a caixa **"O contrato foi assinado pelo paciente?"**.
 
-**Validações:** "Informe o título do relatório." e "Descreva o conteúdo do relatório."; foco no primeiro erro.
+**Validações:** "Informe o título do relatório.", "Descreva o conteúdo do relatório." e "Confirme que o contrato foi
+assinado pelo paciente para continuar."; foco no primeiro erro.
 **Cancelar** com algo preenchido abre "Descartar este relatório?".
 
 **Regras:** o paciente vem da rota já validada; o dentista e a clínica vêm da conta logada. O conteúdo é gravado como
-"Avaliação".
+"Avaliação". O procedimento escolhido precisa ser do mesmo paciente e clínica e estar em andamento (validado também na
+camada de dados). A assinatura é gravada com a data e o nome do PDF usado.
 
 **Após salvar:** abre a leitura com "Relatório salvo com sucesso." e a indicação de visibilidade para o paciente.
 
@@ -245,9 +260,11 @@ quando houver registro anterior.
 **Arquivo:** `src/pages/ReportDetailsPage.jsx` (usa `ReportDetails`, público `professional`) · **Título:** título do relatório
 
 **Conteúdo**
-- Link de volta para *Relatórios do cliente*.
+- Link de volta para o procedimento (se houver) ou para *Relatórios do cliente*.
 - Título, data de registro, data de atualização (se houver), categoria (se houver) e selo de compartilhamento
   ("Compartilhado com o paciente" / "Ainda não compartilhado com o paciente").
+- **Procedimento** (link para a tela do procedimento) ou *Consulta avulsa*, e a linha
+  **"Contrato assinado pelo paciente em dd/mm/aaaa"**.
 - Cartão de identificação do paciente.
 - Seções **Avaliação**, **Observações e orientações**, **Dentes relacionados** (selos + odontograma somente leitura) e
   **Profissional responsável** (nome, CRO, especialidade, clínica).
@@ -266,11 +283,14 @@ quando houver registro anterior.
 **Objetivo:** permitir ao dentista responsável corrigir ou complementar um relatório.
 
 **Conteúdo:** mesmo formulário do Novo relatório, já preenchido, com o campo extra opcional
-**Observações e orientações**. Botão *Salvar alterações*.
+**Observações e orientações**. No lugar da confirmação do contrato, mostra a assinatura já registrada.
+Botão *Salvar alterações*.
 
 **Regras**
-- Editáveis: título, conteúdo, observações, dentes e compartilhamento.
-- Preservados: paciente, dentista, clínica, identificador e data de criação. O registro recebe a data de atualização.
+- Editáveis: procedimento (incluir, trocar ou voltar para consulta avulsa), título, conteúdo, observações, dentes e
+  compartilhamento. A lista de procedimentos mostra os em andamento e o vínculo atual, mesmo que já concluído.
+- Preservados: paciente, dentista, clínica, identificador, data de criação e **assinatura do contrato**. O registro
+  recebe a data de atualização.
 - Permissão validada na rota, na interface e na camada de dados.
 - **Cancelar** com alterações abre "Descartar as alterações?".
 
@@ -279,6 +299,62 @@ quando houver registro anterior.
 - Pode ler mas não é o responsável: "Você não pode editar este relatório" + *Voltar ao relatório*.
 
 **Após salvar:** volta à leitura com "Relatório atualizado com sucesso."
+
+### 4.10 Procedimentos — `/procedimentos`
+
+**Arquivo:** `src/pages/ProceduresPage.jsx` · **Título:** Procedimentos
+
+**Objetivo:** reunir os tratamentos da clínica que têm vários acompanhamentos (cada acompanhamento é um relatório).
+
+**Conteúdo**
+- Trilha (Início › Procedimentos) e botão **Novo procedimento**, que abre um modal para escolher o paciente e leva a
+  `/pacientes/:id/procedimentos/novo`.
+- **Filtros**: busca por nome do procedimento ou do paciente, *Status* (Todos / Em andamento / Concluídos) e
+  *Somente os meus*.
+- Lista **Procedimentos da clínica** (em andamento primeiro, depois os mais recentes): nome, selo de status, data de
+  início, quantidade de relatórios, paciente e dentista responsável → *Abrir procedimento*.
+
+**Estados vazios:** "Nenhum procedimento registrado" (com *Novo procedimento*) e "Nenhum procedimento com esses filtros".
+
+### 4.11 Novo procedimento — `/pacientes/:patientId/procedimentos/novo`
+
+**Arquivo:** `src/pages/CreateProcedurePage.jsx` (usa `ProcedureForm`) · **Título:** Novo procedimento
+
+**Objetivo:** abrir um tratamento para o paciente. **O contrato é assinado aqui, antes de o procedimento começar.**
+
+**Conteúdo**
+- Trilha (Pacientes › Dados do cliente › Novo procedimento) e cartão de identificação do paciente.
+- **Dados do procedimento**: Nome (obrigatório, até 120 caracteres) e Descrição e plano de tratamento (opcional).
+- **Contrato do paciente**: contrato padrão para imprimir/abrir e a caixa **"O contrato foi assinado pelo paciente?"**.
+
+**Validações:** "Informe o nome do procedimento." e "Confirme que o contrato foi assinado pelo paciente para
+continuar." **Cancelar** com algo preenchido abre "Descartar este procedimento?".
+
+**Após salvar:** abre o procedimento com "Procedimento criado com o contrato assinado." O procedimento nasce
+**Em andamento**, vinculado ao dentista logado e à sua clínica.
+
+### 4.12 Detalhes do procedimento — `/procedimentos/:procedureId`
+
+**Arquivo:** `src/pages/ProcedureDetailsPage.jsx` · **Título:** nome do procedimento
+
+**Conteúdo**
+- Link de volta para *Procedimentos*.
+- Nome, selo de status, data de início, data de conclusão (se concluído), dentista responsável e a linha
+  **"Contrato assinado pelo paciente em dd/mm/aaaa"**.
+- Cartão de identificação do paciente e **Descrição e plano de tratamento**.
+- **Relatórios de acompanhamento** em ordem cronológica ("1º acompanhamento · título", "2º acompanhamento · …"), cada
+  um levando à leitura do relatório.
+
+**Ações**
+| Ação | Quem pode | Observação |
+|---|---|---|
+| Novo relatório neste procedimento | qualquer dentista da clínica | só com o procedimento **em andamento**; abre o Novo relatório já com o procedimento selecionado |
+| Editar dados | dentista responsável | modal com nome e descrição |
+| Concluir procedimento | dentista responsável | confirmação; depois disso não entram novos relatórios |
+| Reabrir procedimento | dentista responsável | volta a aceitar relatórios |
+
+**Sem permissão (outra clínica, paciente fora do escopo ou id inexistente):** "Procedimento não encontrado ou
+indisponível" + *Ver procedimentos*.
 
 ---
 
@@ -316,7 +392,8 @@ Não há nenhum dado administrativo ou de outros pacientes.
 
 **Arquivo:** `src/pages/ClientReportDetailsPage.jsx` (usa `ReportDetails`, público `client`) · **Título:** título do relatório
 
-**Conteúdo:** igual à leitura do dentista, **sem** o selo de compartilhamento e **sem** ações de edição.
+**Conteúdo:** igual à leitura do dentista, **sem** o selo de compartilhamento e **sem** ações de edição. O nome do
+procedimento aparece como texto (sem link) e a data da assinatura do contrato também é exibida.
 
 **Validação em etapas:** localizar o relatório → conferir se pertence ao paciente → conferir se está compartilhado →
 só então exibir.
@@ -382,8 +459,8 @@ consegue entrar no sistema. Mensagens de sucesso aparecem no topo da página.
 - **Filtros**: Paciente, Dentista, Organização (bloqueada quando o acesso é a uma única organização), *A partir de*,
   *Até* e Status de compartilhamento, com *Limpar filtros*.
 - Lista com título, paciente, dentista, data e selo *Compartilhado* / *Não compartilhado*; botão *Ver detalhes*.
-- **Modal de detalhes**: paciente, dentista, organização, data de registro, categoria, dentes registrados e
-  compartilhamento, com o aviso "O conteúdo clínico é visível apenas ao profissional responsável e ao paciente."
+- **Modal de detalhes**: paciente, dentista, organização, data de registro, categoria, procedimento (ou *Consulta
+  avulsa*), contrato (data da assinatura), dentes registrados e compartilhamento, com o aviso "O conteúdo clínico é visível apenas ao profissional responsável e ao paciente."
 
 **Estados vazios:** "Nenhum relatório na organização" ou "Nenhum relatório com esses filtros".
 
@@ -395,11 +472,12 @@ consegue entrar no sistema. Mensagens de sucesso aparecem no topo da página.
 
 **Arquivo:** `src/pages/SettingsPage.jsx` · **Título:** Configurações · **Perfis:** todos
 
-Quatro seções independentes, cada uma com seu botão e sua mensagem de retorno:
+Seções independentes, cada uma com seu botão e sua mensagem de retorno:
 
 | Seção | Conteúdo | Validações |
 |---|---|---|
 | **Perfil** | Foto (alterar, remover, prévia antes de salvar), Nome, Cargo e E-mail (somente leitura) | Nome obrigatório; imagem JPG/PNG/WebP de até 5 MB (reduzida para 256×256) |
+| **Contrato padrão** (só dentista) | PDF do contrato usado nos relatórios e nos procedimentos: enviar, imprimir, abrir em nova aba, substituir e remover (com confirmação) | Somente PDF, até 10 MB |
 | **Alterar e-mail** | E-mail atual, Novo e-mail, Senha para confirmar | Formato válido, diferente do atual, senha correta |
 | **Alterar senha** | Senha atual, Nova senha, Confirmar nova senha, lista de requisitos atualizada enquanto se digita | Senha atual correta; mínimo de 8 caracteres com letra e número; confirmação igual |
 | **Aparência** | Chave **Modo escuro** | Aplicado na hora e lembrado no navegador |
@@ -422,11 +500,36 @@ permissão para acessar esta página." e botão *Voltar ao início*.
 
 ---
 
-## 8. Fluxos principais
+## 8. Contrato assinado pelo paciente
 
-**Dentista — atendimento completo**
-`/login` → `/inicio` → `/pacientes` → *Adicionar paciente* (`/pacientes/novo`) → `/pacientes/:id` →
-*Acessar relatórios* → *Novo relatório* → leitura do relatório → (opcional) *Editar* ou alterar compartilhamento.
+- O dentista envia **uma vez** o PDF do contrato padrão em **Configurações › Contrato padrão**. O mesmo arquivo serve
+  para relatórios e procedimentos. Cada dentista tem o seu.
+- Nos formulários de **Novo relatório** e **Novo procedimento**, o bloco **Contrato do paciente** permite imprimir o PDF
+  na hora (*Imprimir contrato* abre a janela de impressão do navegador; *Abrir PDF* abre em nova aba).
+- A caixa **"O contrato foi assinado pelo paciente?"** é obrigatória: sem ela o relatório ou o procedimento não é
+  salvo (validação na tela e na camada de dados).
+- **Procedimento:** assinado uma vez, na criação, antes do tratamento começar. **Relatório:** todo relatório,
+  avulso ou dentro de um procedimento, tem a sua própria confirmação.
+- Fica registrado: `contract: { signed: true, signedAt: 'AAAA-MM-DD', templateName: 'arquivo.pdf' | null }`.
+- Sem PDF enviado, o formulário mostra o aviso "Contrato padrão não enviado" com link para Configurações, mas ainda
+  permite confirmar (para o caso de um contrato impresso por outro meio).
+- Relatórios salvos antes desta versão aparecem com "Contrato não registrado".
+
+---
+
+## 9. Fluxos principais
+
+**Dentista — configuração inicial**
+`/configuracoes` → *Contrato padrão* → *Enviar PDF do contrato*.
+
+**Dentista — consulta avulsa (rotina)**
+`/pacientes` → paciente → *Acessar relatórios* → *Novo relatório* (Consulta avulsa) → imprimir contrato → paciente
+assina → marcar "O contrato foi assinado?" → *Salvar relatório*.
+
+**Dentista — procedimento com vários acompanhamentos**
+`/procedimentos` → *Novo procedimento* → escolher paciente → imprimir contrato → paciente assina → marcar a
+confirmação → *Criar procedimento* → *Novo relatório neste procedimento* (contrato assinado de novo) → repetir a cada
+acompanhamento → *Concluir procedimento*.
 
 **Cliente — consulta**
 `/login` → `/cliente` → *Meus relatórios* → filtros → leitura do relatório.
@@ -436,7 +539,7 @@ permissão para acessar esta página." e botão *Voltar ao início*.
 
 ---
 
-## 9. Quem vê o quê
+## 10. Quem vê o quê
 
 | Informação | Dentista | Cliente | Administrador |
 |---|---|---|---|
@@ -446,11 +549,14 @@ permissão para acessar esta página." e botão *Voltar ao início*.
 | Conteúdo do relatório | da sua clínica | próprio e compartilhado | — |
 | Metadados do relatório | da sua clínica | próprio e compartilhado | da sua organização |
 | Editar relatório | só o responsável | — | — |
+| Procedimentos | da sua clínica | nome do procedimento na leitura do relatório | nome no detalhe do relatório |
+| Editar / concluir procedimento | só o responsável | — | — |
+| Contrato padrão (PDF) | o próprio | — | — |
 | Gerenciar usuários | — | — | da sua organização |
 
 ---
 
-## 10. Limitações da versão atual
+## 11. Limitações da versão atual
 
 - Login, senhas (em texto puro) e autorização rodam no navegador e **não representam segurança de produção**. No
   back-end, as regras de `src/utils/reportAccess.js` e `src/utils/permissions.js` precisarão ser aplicadas no
@@ -459,3 +565,7 @@ permissão para acessar esta página." e botão *Voltar ao início*.
 - Os dados ficam no `localStorage` (chaves `odonto.data.v1`, `odonto.session`, `odonto.theme`) e podem ser
   restaurados pelo link na tela de login.
 - O validador de CPF confere apenas os 11 dígitos, não o dígito verificador.
+- O PDF do contrato fica só no navegador em que foi enviado (`IndexedDB`, banco `odonto-contracts`). No back-end ele
+  deverá ser salvo no servidor, vinculado ao dentista. "Restaurar dados de demonstração" também apaga o PDF.
+- A assinatura é uma **confirmação do dentista** (caixa de seleção); o documento assinado em papel não é digitalizado
+  nem anexado nesta versão.

@@ -9,7 +9,8 @@ import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 import { useData } from '../hooks/useData.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
-import { canDentistEditReport, canDentistViewReport } from '../utils/reportAccess.js';
+import { canDentistAddReportToProcedure, canDentistEditReport, canDentistViewReport } from '../utils/reportAccess.js';
+import { sortProcedures } from '../utils/procedures.js';
 
 // Edição de relatório: exclusiva do dentista responsável. A autorização é revalidada aqui (rota)
 // e na camada de dados; paciente, dentista e clínica não são editáveis.
@@ -17,7 +18,7 @@ export default function EditReportPage() {
   const { reportId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { reports, patients, updateReport } = useData();
+  const { reports, patients, procedures, updateReport } = useData();
 
   const report = reports.find((r) => r.id === reportId);
   const patient = patients.find((p) => p.id === report?.patientId);
@@ -52,6 +53,9 @@ export default function EditReportPage() {
   }
 
   const readPath = `/relatorios/${report.id}`;
+  // Procedimentos em andamento do paciente + o vínculo atual (mesmo que já concluído).
+  const procedureOptions = sortProcedures(procedures.filter((p) =>
+    p.patientId === patient.id && (p.id === report.procedureId || canDentistAddReportToProcedure(user, p, patient))));
 
   function handleSubmit(values) {
     const result = updateReport(user, report.id, values);
@@ -76,7 +80,11 @@ export default function EditReportPage() {
             observations: report.observations ?? '',
             selectedTeeth: report.selectedTeeth ?? [],
             sharedWithPatient: report.sharedWithPatient,
+            procedureId: report.procedureId ?? '',
           }}
+          procedureOptions={procedureOptions}
+          patientId={patient.id}
+          contract={report.contract}
           onSubmit={handleSubmit}
           onCancel={() => navigate(readPath)}
         />

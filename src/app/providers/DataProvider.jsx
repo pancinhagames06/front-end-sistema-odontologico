@@ -4,11 +4,20 @@ import { users as seedUsers } from '../../data/users.js';
 import { patients as seedPatients } from '../../data/patients.js';
 import { dentists as seedDentists, organizations } from '../../data/dentists.js';
 import { reports as seedReports } from '../../data/reports.js';
+import { procedures as seedProcedures } from '../../data/procedures.js';
 import { sanitizeTeeth } from '../../data/teeth.js';
 import { storage } from '../../utils/storage.js';
 import { normalizeCpf, todayIso } from '../../utils/formatters.js';
 import { isEmailTaken, validateUserForm } from '../../utils/validators.js';
-import { canDentistCreateReportFor, canDentistEditReport, canDentistViewPatient } from '../../utils/reportAccess.js';
+import {
+  canDentistAddReportToProcedure,
+  canDentistCreateReportFor,
+  canDentistEditReport,
+  canDentistManageProcedure,
+  canDentistViewPatient,
+} from '../../utils/reportAccess.js';
+import { CONTRACT_REQUIRED_MESSAGE } from '../../utils/procedures.js';
+import { clearContractTemplates } from '../../utils/contractStore.js';
 import { buildAnamnesis, validateAnamnesisValues, validatePatientValues } from '../../utils/patientForm.js';
 import { isUserInAdminScope } from '../../utils/permissions.js';
 
@@ -24,13 +33,46 @@ const FORBIDDEN = { ok: false, error: 'Você não tem permissão para realizar e
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
 function createSeed() {
-  return clone({ users: seedUsers, patients: seedPatients, dentists: seedDentists, reports: seedReports });
+  return clone({
+    users: seedUsers,
+    patients: seedPatients,
+    dentists: seedDentists,
+    reports: seedReports,
+    procedures: seedProcedures,
+  });
+}
+
+// Dados salvos por versões anteriores (sem procedimentos e sem contrato) continuam válidos:
+// ganham a lista de procedimentos vazia e relatórios antigos ficam como "consulta avulsa" sem contrato registrado.
+function migrate(stored) {
+  return {
+    ...stored,
+    procedures: Array.isArray(stored.procedures) ? stored.procedures : [],
+    reports: stored.reports.map((r) => ({ procedureId: null, contract: null, ...r })),
+  };
 }
 
 function loadInitialState() {
   const stored = storage.get(DATA_STORAGE_KEY);
   const valid = stored && ['users', 'patients', 'dentists', 'reports'].every((k) => Array.isArray(stored[k]));
-  return valid ? stored : createSeed();
+  return valid ? migrate(stored) : createSeed();
+}
+
+// Registro da assinatura: data de hoje + nome do PDF usado (se o dentista tiver enviado um).
+function buildContract(templateName) {
+  return { signed: true, signedAt: todayIso(), templateName: templateName ?? null };
+}
+
+// Procedimento escolhido no formulário de relatório: '' = consulta avulsa.
+// Precisa ser do mesmo paciente e clínica e estar em andamento (ou ser o vínculo atual, na edição).
+function resolveProcedureId(s, user, patient, rawId, currentId) {
+  const procedureId = rawId || null;
+  if (!procedureId || procedureId === currentId) return { ok: true, procedureId };
+  const procedure = s.procedures.find((p) => p.id === procedureId);
+  if (!procedure || procedure.patientId !== patient.id || !canDentistAddReportToProcedure(user, procedure, patient)) {
+    return { ok: false, error: 'O procedimento escolhido não está disponível. Escolha outro ou registre como consulta avulsa.' };
+  }
+  return { ok: true, procedureId };
 }
 
 function nextId(prefix, items, pad = 2) {
@@ -60,6 +102,7 @@ export function DataProvider({ children }) {
   // ---- Relatórios ----------------------------------------------------------------------------
 
   // O paciente vem da rota já validada; dentista e organização vêm SEMPRE da conta autenticada.
+  // Todo relatório exige a confirmação de que o paciente assinou o contrato.
   const createReport = useCallback((user, patientId, values) => {
     const s = stateRef.current;
     const patient = s.patients.find((p) => p.id === patientId);
@@ -68,19 +111,24 @@ export function DataProvider({ children }) {
     const title = values.title?.trim();
     const assessment = values.content?.trim();
     if (!title || !assessment) return { ok: false, error: 'Preencha o título e o conteúdo do relatório.' };
+    if (values.contractSigned !== true) return { ok: false, error: CONTRACT_REQUIRED_MESSAGE };
+    const link = resolveProcedureId(s, user, patient, values.procedureId, null);
+    if (!link.ok) return link;
 
     const report = {
       id: nextId('report', s.reports, 3),
       title,
-      category: 'Atendimento',
+      category: link.procedureId ? 'Acompanhamento' : 'Atendimento',
       patientId: patient.id,
       dentistId: user.dentistId,
       organizationId: user.organizationId,
+      procedureId: link.procedureId,
       createdAt: todayIso(),
       assessment,
       observations: '',
       selectedTeeth: sanitizeTeeth(values.selectedTeeth),
       sharedWithPatient: Boolean(values.sharedWithPatient),
+      contract: buildContract(values.contractTemplateName),
     };
     return commit({ ...s, reports: [...s.reports, report] }) ? { ok: true, report } : SAVE_ERROR;
   }, [commit]);
@@ -105,10 +153,14 @@ export function DataProvider({ children }) {
     const title = values.title?.trim();
     const assessment = values.content?.trim();
     if (!title || !assessment) return { ok: false, error: 'Preencha o título e o conteúdo do relatório.' };
+    const link = resolveProcedureId(s, user, patient, values.procedureId, report.procedureId ?? null);
+    if (!link.ok) return link;
 
+    // O registro da assinatura (contract) nunca vem do formulário de edição: é preservado.
     const updated = {
       ...report,
       title,
+      procedureId: link.procedureId,
       assessment,
       observations: values.observations?.trim() ?? '',
       selectedTeeth: sanitizeTeeth(values.selectedTeeth),
@@ -117,6 +169,60 @@ export function DataProvider({ children }) {
     };
     const reports = s.reports.map((r) => (r.id === reportId ? updated : r));
     return commit({ ...s, reports }) ? { ok: true, report: updated } : SAVE_ERROR;
+  }, [commit]);
+
+  // ---- Procedimentos -------------------------------------------------------------------------
+
+  // Criado pelo dentista para um paciente do seu escopo. O contrato é assinado ANTES de iniciar:
+  // sem a confirmação da assinatura, o procedimento não é criado.
+  const createProcedure = useCallback((user, patientId, values) => {
+    const s = stateRef.current;
+    const patient = s.patients.find((p) => p.id === patientId);
+    if (!canDentistCreateReportFor(user, patient)) return FORBIDDEN;
+
+    const errors = {};
+    const title = values.title?.trim();
+    if (!title) errors.title = 'Informe o nome do procedimento.';
+    if (values.contractSigned !== true) errors.contractSigned = CONTRACT_REQUIRED_MESSAGE;
+    if (Object.keys(errors).length) return { ok: false, errors };
+
+    const procedure = {
+      id: nextId('procedure', s.procedures),
+      title,
+      description: values.description?.trim() ?? '',
+      patientId: patient.id,
+      dentistId: user.dentistId,
+      organizationId: user.organizationId,
+      createdAt: todayIso(),
+      status: 'in_progress',
+      contract: buildContract(values.contractTemplateName),
+    };
+    return commit({ ...s, procedures: [...s.procedures, procedure] }) ? { ok: true, procedure } : SAVE_ERROR;
+  }, [commit]);
+
+  // Nome e descrição. Paciente, dentista, clínica, data e assinatura são preservados.
+  const updateProcedure = useCallback((user, procedureId, values) => {
+    const s = stateRef.current;
+    const procedure = s.procedures.find((p) => p.id === procedureId);
+    const patient = s.patients.find((p) => p.id === procedure?.patientId);
+    if (!canDentistManageProcedure(user, procedure, patient)) return FORBIDDEN;
+    const title = values.title?.trim();
+    if (!title) return { ok: false, errors: { title: 'Informe o nome do procedimento.' } };
+    const updated = { ...procedure, title, description: values.description?.trim() ?? '', updatedAt: todayIso() };
+    const procedures = s.procedures.map((p) => (p.id === procedureId ? updated : p));
+    return commit({ ...s, procedures }) ? { ok: true, procedure: updated } : SAVE_ERROR;
+  }, [commit]);
+
+  // Concluir encerra o procedimento para novos relatórios; reabrir volta a aceitá-los.
+  const setProcedureStatus = useCallback((user, procedureId, status) => {
+    const s = stateRef.current;
+    const procedure = s.procedures.find((p) => p.id === procedureId);
+    const patient = s.patients.find((p) => p.id === procedure?.patientId);
+    if (!canDentistManageProcedure(user, procedure, patient)) return FORBIDDEN;
+    if (status !== 'in_progress' && status !== 'completed') return { ok: false, error: 'Status inválido.' };
+    const updated = { ...procedure, status, completedAt: status === 'completed' ? todayIso() : undefined };
+    const procedures = s.procedures.map((p) => (p.id === procedureId ? updated : p));
+    return commit({ ...s, procedures }) ? { ok: true, procedure: updated } : SAVE_ERROR;
   }, [commit]);
 
   // ---- Pacientes e anamnese ------------------------------------------------------------------
@@ -269,6 +375,7 @@ export function DataProvider({ children }) {
   // Restaura os dados fictícios originais (útil se uma senha de demonstração for alterada).
   const resetDemoData = useCallback(() => {
     const seed = createSeed();
+    clearContractTemplates();
     storage.remove(DATA_STORAGE_KEY);
     storage.remove(SESSION_STORAGE_KEY);
     stateRef.current = seed;
@@ -283,12 +390,15 @@ export function DataProvider({ children }) {
     createReport,
     updateReport,
     setReportShared,
+    createProcedure,
+    updateProcedure,
+    setProcedureStatus,
     patchUser,
     createUser,
     updateUser,
     setUserStatus,
     resetDemoData,
-  }), [state, createPatient, saveAnamnesis, createReport, updateReport, setReportShared, patchUser, createUser, updateUser, setUserStatus, resetDemoData]);
+  }), [state, createPatient, saveAnamnesis, createReport, updateReport, setReportShared, createProcedure, updateProcedure, setProcedureStatus, patchUser, createUser, updateUser, setUserStatus, resetDemoData]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

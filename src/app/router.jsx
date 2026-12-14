@@ -14,6 +14,9 @@ const PatientReportsPage = lazy(() => import('../pages/PatientReportsPage.jsx'))
 const CreateReportPage = lazy(() => import('../pages/CreateReportPage.jsx'));
 const ReportDetailsPage = lazy(() => import('../pages/ReportDetailsPage.jsx'));
 const EditReportPage = lazy(() => import('../pages/EditReportPage.jsx'));
+const ProceduresPage = lazy(() => import('../pages/ProceduresPage.jsx'));
+const CreateProcedurePage = lazy(() => import('../pages/CreateProcedurePage.jsx'));
+const ProcedureDetailsPage = lazy(() => import('../pages/ProcedureDetailsPage.jsx'));
 const ClientDashboardPage = lazy(() => import('../pages/ClientDashboardPage.jsx'));
 const ClientReportsPage = lazy(() => import('../pages/ClientReportsPage.jsx'));
 const ClientReportDetailsPage = lazy(() => import('../pages/ClientReportDetailsPage.jsx'));
@@ -44,6 +47,9 @@ export function AppRoutes() {
             <Route path="/pacientes/:patientId/anamnese" element={<PatientAnamnesisPage />} />
             <Route path="/pacientes/:patientId/relatorios" element={<PatientReportsPage />} />
             <Route path="/pacientes/:patientId/relatorios/novo" element={<CreateReportPage />} />
+            <Route path="/pacientes/:patientId/procedimentos/novo" element={<CreateProcedurePage />} />
+            <Route path="/procedimentos" element={<ProceduresPage />} />
+            <Route path="/procedimentos/:procedureId" element={<ProcedureDetailsPage />} />
             <Route path="/relatorios/:reportId" element={<ReportDetailsPage />} />
             <Route path="/relatorios/:reportId/editar" element={<EditReportPage />} />
           </Route>

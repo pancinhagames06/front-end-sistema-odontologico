@@ -1,30 +1,41 @@
 import { useId, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert } from '../ui/Alert.jsx';
 import { Badge } from '../ui/Badge.jsx';
 import { Button } from '../ui/Button.jsx';
 import { Card } from '../ui/Card.jsx';
 import { FormField } from '../ui/FormField.jsx';
-import { Input, Textarea } from '../ui/Input.jsx';
+import { Input, Select, Textarea } from '../ui/Input.jsx';
 import { Modal } from '../ui/Modal.jsx';
 import { Odontogram } from './Odontogram.jsx';
 import { SelectionBar, ToothIdentification } from './ToothIdentification.jsx';
+import { ContractSignature, ContractStatus } from '../contracts/ContractSignature.jsx';
+import { CONTRACT_REQUIRED_MESSAGE } from '../../utils/procedures.js';
 
-const EMPTY = { title: '', content: '', observations: '', selectedTeeth: [], sharedWithPatient: true };
+const EMPTY = { title: '', content: '', observations: '', selectedTeeth: [], sharedWithPatient: true, procedureId: '' };
 
-// Formulário de relatório (criação e edição): dentes, título, conteúdo e ações.
+// Formulário de relatório (criação e edição): tipo de atendimento, dentes, título, conteúdo e ações.
+// - procedureOptions: procedimentos em andamento do paciente ({ id, title }). '' = consulta avulsa.
+// - Criação: exige a confirmação "O contrato foi assinado?". Edição: mostra a assinatura já registrada (contract).
 // mode="edit" parte de initialValues e mostra o campo opcional "Observações e orientações".
 // onSubmit(values) → { ok, error? } ; onCancel() volta sem salvar.
-export function ReportForm({ mode = 'create', initialValues = EMPTY, onSubmit, onCancel }) {
+export function ReportForm({ mode = 'create', initialValues: rawInitial, procedureOptions = [], patientId, contract, onSubmit, onCancel }) {
+  const initialValues = { ...EMPTY, ...rawInitial };
   const isEdit = mode === 'edit';
   const uid = useId();
   const titleId = `${uid}-title`;
   const contentId = `${uid}-content`;
   const observationsId = `${uid}-observations`;
+  const procedureFieldId = `${uid}-procedure`;
+  const contractId = `${uid}-contract`;
   const [title, setTitle] = useState(initialValues.title);
   const [content, setContent] = useState(initialValues.content);
   const [observations, setObservations] = useState(initialValues.observations ?? '');
   const [selectedTeeth, setSelectedTeeth] = useState(initialValues.selectedTeeth);
   const [shared, setShared] = useState(initialValues.sharedWithPatient);
+  const [procedureId, setProcedureId] = useState(initialValues.procedureId ?? '');
+  const [contractSigned, setContractSigned] = useState(false);
+  const [contractTemplateName, setContractTemplateName] = useState(null);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -36,8 +47,9 @@ export function ReportForm({ mode = 'create', initialValues = EMPTY, onSubmit, o
       content !== initialValues.content ||
       observations !== (initialValues.observations ?? '') ||
       shared !== initialValues.sharedWithPatient ||
+      procedureId !== (initialValues.procedureId ?? '') ||
       selectedTeeth.join() !== initialValues.selectedTeeth.join()
-    : Boolean(title.trim() || content.trim() || selectedTeeth.length);
+    : Boolean(title.trim() || content.trim() || selectedTeeth.length || contractSigned);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -45,19 +57,59 @@ export function ReportForm({ mode = 'create', initialValues = EMPTY, onSubmit, o
     const next = {};
     if (!title.trim()) next.title = 'Informe o título do relatório.';
     if (!content.trim()) next.content = 'Descreva o conteúdo do relatório.';
+    if (!isEdit && !contractSigned) next.contractSigned = CONTRACT_REQUIRED_MESSAGE;
     setErrors(next);
-    if (next.title || next.content) {
-      document.getElementById(next.title ? titleId : contentId)?.focus();
+    const firstError = [['title', titleId], ['content', contentId], ['contractSigned', contractId]].find(([key]) => next[key]);
+    if (firstError) {
+      document.getElementById(firstError[1])?.focus();
       return;
     }
     setSubmitting(true);
-    const result = await onSubmit({ title, content, observations, selectedTeeth, sharedWithPatient: shared });
+    const result = await onSubmit({
+      title,
+      content,
+      observations,
+      selectedTeeth,
+      sharedWithPatient: shared,
+      procedureId,
+      contractSigned,
+      contractTemplateName,
+    });
     setSubmitting(false);
     if (!result?.ok) setSubmitError(result?.error ?? 'Não foi possível salvar o relatório.');
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      <Card as="section" aria-labelledby={`${uid}-kind`}>
+        <h2 id={`${uid}-kind`} className="text-lg font-semibold text-ink">Tipo de atendimento</h2>
+        <p className="mt-1 text-sm text-muted">
+          Agrupe o relatório em um procedimento com vários acompanhamentos ou registre como consulta avulsa (ex.: consulta de rotina).
+        </p>
+        <div className="mt-5">
+          {procedureOptions.length > 0 ? (
+            <FormField id={procedureFieldId} label="Procedimento">
+              <Select value={procedureId} onChange={(e) => setProcedureId(e.target.value)}>
+                <option value="">Consulta avulsa (sem procedimento)</option>
+                {procedureOptions.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </Select>
+            </FormField>
+          ) : (
+            <p className="rounded-card border border-line bg-soft px-4 py-3 text-sm text-ink">
+              Este paciente não tem procedimentos em andamento. O relatório será registrado como <strong>consulta avulsa</strong>.
+              {patientId && !isEdit && (
+                <>
+                  {' '}
+                  <Link to={`/pacientes/${patientId}/procedimentos/novo`} className="font-medium underline underline-offset-4">
+                    Criar um procedimento
+                  </Link>
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      </Card>
+
       <Card as="section" aria-labelledby={`${uid}-teeth`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -125,7 +177,27 @@ export function ReportForm({ mode = 'create', initialValues = EMPTY, onSubmit, o
             <span className="block text-muted">O paciente só visualiza relatórios compartilhados.</span>
           </span>
         </label>
+
+        {isEdit && (
+          <p className="border-t border-line pt-4">
+            <ContractStatus contract={contract} />
+          </p>
+        )}
       </Card>
+
+      {!isEdit && (
+        <ContractSignature
+          id={contractId}
+          context="report"
+          checked={contractSigned}
+          onChange={(checked, templateName) => {
+            setContractSigned(checked);
+            setContractTemplateName(templateName);
+            if (checked) setErrors((e) => ({ ...e, contractSigned: undefined }));
+          }}
+          error={errors.contractSigned}
+        />
+      )}
 
       {submitError && <Alert tone="error" title="Não foi possível salvar">{submitError}</Alert>}
 

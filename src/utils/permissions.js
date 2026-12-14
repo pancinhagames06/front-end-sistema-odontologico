@@ -15,7 +15,7 @@ export const ROLE_HOME = {
 // Prefixos de rota permitidos por cargo (o menu escondido NÃO substitui esta validação).
 const ROLE_PATH_PREFIXES = {
   admin: ['/admin', '/configuracoes'],
-  dentist: ['/inicio', '/pacientes', '/relatorios', '/configuracoes'],
+  dentist: ['/inicio', '/pacientes', '/procedimentos', '/relatorios', '/configuracoes'],
   client: ['/cliente', '/configuracoes'],
 };
 
@@ -35,6 +35,7 @@ const NAVIGATION = {
   dentist: [
     { label: 'Início', to: '/inicio', match: (p) => p === '/inicio' },
     { label: 'Pacientes', to: '/pacientes', match: startsWithAny('/pacientes', '/relatorios') },
+    { label: 'Procedimentos', to: '/procedimentos', match: startsWithAny('/procedimentos') },
     { label: 'Configuração', to: '/configuracoes', match: startsWithAny('/configuracoes') },
   ],
   client: [

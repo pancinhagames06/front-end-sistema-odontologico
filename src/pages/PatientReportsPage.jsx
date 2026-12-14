@@ -18,7 +18,7 @@ import { canDentistViewPatient, getReportsForPatientAsDentist, sortReportsByDate
 export default function PatientReportsPage() {
   const { patientId } = useParams();
   const { user } = useAuth();
-  const { patients, reports } = useData();
+  const { patients, reports, procedures } = useData();
   const patient = patients.find((p) => p.id === patientId);
   const allowed = canDentistViewPatient(user, patient);
   usePageTitle(allowed ? 'Relatórios do cliente' : 'Paciente indisponível');
@@ -57,7 +57,14 @@ export default function PatientReportsPage() {
           {list.length > 0 ? (
             <ul className="space-y-3">
               {list.map((report) => (
-                <ReportListItem key={report.id} report={report} to={`/relatorios/${report.id}`} showSharing />
+                <ReportListItem
+                  key={report.id}
+                  report={report}
+                  to={`/relatorios/${report.id}`}
+                  procedure={procedures.find((p) => p.id === report.procedureId)}
+                  showProcedure
+                  showSharing
+                />
               ))}
             </ul>
           ) : (
