@@ -8,12 +8,14 @@ import { FormField } from '../components/ui/FormField.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import { useData } from '../hooks/useData.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { useContractTemplate } from '../hooks/useContractTemplate.js';
 import { Modal } from '../components/ui/Modal.jsx';
 import { formatFileSize, printPdf } from '../utils/pdf.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { resizeImageToDataUrl } from '../utils/image.js';
+import { formatCpf, todayIso } from '../utils/formatters.js';
 import { ROLE_LABELS } from '../utils/permissions.js';
 import { PASSWORD_RULES, getPasswordIssues } from '../utils/validators.js';
 
@@ -94,6 +96,52 @@ function ProfileSection() {
 
         {feedback && <Alert tone={feedback.tone}>{feedback.text}</Alert>}
         <Button type="submit">Salvar alterações</Button>
+      </form>
+    </Section>
+  );
+}
+
+// Só o próprio paciente altera os seus dados pessoais. Nome: Perfil; e-mail: Alterar e-mail; CPF fixo.
+function PersonalDataSection() {
+  const { user } = useAuth();
+  const { patients, updateOwnPersonalData } = useData();
+  const uid = useId();
+  const patient = patients.find((p) => p.id === user.patientId);
+  const [phone, setPhone] = useState(patient?.phone ?? '');
+  const [birthDate, setBirthDate] = useState(patient?.birthDate ?? '');
+  const [errors, setErrors] = useState({});
+  const [feedback, setFeedback] = useState(null);
+
+  if (!patient) return null;
+
+  function save(event) {
+    event.preventDefault();
+    setFeedback(null);
+    const result = updateOwnPersonalData(user, { phone, birthDate });
+    if (result.ok) {
+      setErrors({});
+      setFeedback({ tone: 'success', text: 'Dados pessoais atualizados com sucesso.' });
+    } else if (result.errors) setErrors(result.errors);
+    else setFeedback({ tone: 'error', text: result.error });
+  }
+
+  return (
+    <Section
+      title="Dados pessoais"
+      description="Somente você pode alterar estes dados. As clínicas que atendem você passam a ver as informações atualizadas."
+    >
+      <form onSubmit={save} noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <FormField id={`${uid}-cpf`} label="CPF" hint="O CPF não pode ser alterado." className="sm:col-span-2">
+          <Input value={formatCpf(patient.cpf)} readOnly disabled />
+        </FormField>
+        <FormField id={`${uid}-phone`} label="Telefone" optional>
+          <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
+        </FormField>
+        <FormField id={`${uid}-birth`} label="Data de nascimento" optional error={errors.birthDate}>
+          <Input type="date" value={birthDate} max={todayIso()} onChange={(e) => setBirthDate(e.target.value)} />
+        </FormField>
+        {feedback && <Alert tone={feedback.tone} className="sm:col-span-2">{feedback.text}</Alert>}
+        <div className="sm:col-span-2"><Button type="submit">Salvar dados pessoais</Button></div>
       </form>
     </Section>
   );
@@ -346,6 +394,7 @@ export default function SettingsPage() {
       />
       <div className="max-w-3xl space-y-6">
         <ProfileSection />
+        {user.role === 'client' && <PersonalDataSection />}
         {user.role === 'dentist' && <ContractSection />}
         <EmailSection />
         <PasswordSection />

@@ -13,6 +13,12 @@ npm run build    # gera dist/
 
 > Em produção (deploy estático), configure o servidor para devolver `index.html` em qualquer rota (SPA).
 
+## Cadastro de clínica
+
+Na tela de login, **Cadastre sua clínica** abre `/cadastro-clinica`: dados da clínica com CNPJ (numérico ou o novo
+alfanumérico) e o primeiro administrador. Exemplos de CNPJ válidos para teste: `12.ABC.345/01DE-35` e
+`90.381.726/0001-04` (fictícios). `47.382.915/0001-72` já é da clínica de exemplo, bom para ver o aviso de CNPJ duplicado. O backend correspondente está em `../odonto-backend` (`POST /api/v1/companies`).
+
 ## Contas de demonstração
 
 | Cargo         | E-mail                          | Senha        |

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ClipboardList, Plus, SearchX } from 'lucide-react';
 import { ProcedureListItem } from '../components/procedures/ProcedureListItem.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
-import { Button, ButtonLink } from '../components/ui/Button.jsx';
+import { Button } from '../components/ui/Button.jsx';
 import { Card } from '../components/ui/Card.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { FormField } from '../components/ui/FormField.jsx';
@@ -61,8 +61,7 @@ function ChoosePatientModal({ patients, onClose }) {
         </form>
       ) : (
         <p className="text-sm text-muted">
-          Nenhum paciente cadastrado na sua clínica.{' '}
-          <ButtonLink to="/pacientes/novo" variant="ghost" size="sm">Adicionar paciente</ButtonLink>
+          Nenhum paciente cadastrado na sua clínica. O cadastro é feito pela recepção (administrador da clínica).
         </p>
       )}
     </Modal>

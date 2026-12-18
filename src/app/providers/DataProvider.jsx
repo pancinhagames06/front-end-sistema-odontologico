@@ -2,13 +2,15 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { DataContext } from './contexts.js';
 import { users as seedUsers } from '../../data/users.js';
 import { patients as seedPatients } from '../../data/patients.js';
-import { dentists as seedDentists, organizations } from '../../data/dentists.js';
+import { dentists as seedDentists, organizations as seedOrganizations } from '../../data/dentists.js';
 import { reports as seedReports } from '../../data/reports.js';
 import { procedures as seedProcedures } from '../../data/procedures.js';
 import { sanitizeTeeth } from '../../data/teeth.js';
 import { storage } from '../../utils/storage.js';
 import { normalizeCpf, todayIso } from '../../utils/formatters.js';
-import { isEmailTaken, validateUserForm } from '../../utils/validators.js';
+import { getPasswordIssues, isEmailTaken, isValidEmail, validateUserForm } from '../../utils/validators.js';
+import { normalizeCnpj } from '../../utils/cnpj.js';
+import { validateCompanySignup } from '../../utils/companyForm.js';
 import {
   canDentistAddReportToProcedure,
   canDentistCreateReportFor,
@@ -18,7 +20,7 @@ import {
 } from '../../utils/reportAccess.js';
 import { CONTRACT_REQUIRED_MESSAGE } from '../../utils/procedures.js';
 import { clearContractTemplates } from '../../utils/contractStore.js';
-import { buildAnamnesis, validateAnamnesisValues, validatePatientValues } from '../../utils/patientForm.js';
+import { buildAnamnesis, validateAnamnesisValues } from '../../utils/patientForm.js';
 import { isUserInAdminScope } from '../../utils/permissions.js';
 
 export const DATA_STORAGE_KEY = 'odonto.data.v1';
@@ -39,6 +41,7 @@ function createSeed() {
     dentists: seedDentists,
     reports: seedReports,
     procedures: seedProcedures,
+    organizations: seedOrganizations,
   });
 }
 
@@ -48,6 +51,8 @@ function migrate(stored) {
   return {
     ...stored,
     procedures: Array.isArray(stored.procedures) ? stored.procedures : [],
+    // Clínicas passaram a ficar no estado (cadastro de clínica). Dados antigos recebem as clínicas de exemplo.
+    organizations: Array.isArray(stored.organizations) ? stored.organizations : clone(seedOrganizations),
     reports: stored.reports.map((r) => ({ procedureId: null, contract: null, ...r })),
   };
 }
@@ -227,37 +232,6 @@ export function DataProvider({ children }) {
 
   // ---- Pacientes e anamnese ------------------------------------------------------------------
 
-  // O paciente nasce vinculado à organização do dentista autenticado (nunca a outra). A anamnese
-  // é guardada por organização. Este cadastro não cria login: contas de cliente são criadas pelo administrador.
-  const createPatient = useCallback((user, values) => {
-    const s = stateRef.current;
-    if (user?.role !== 'dentist') return FORBIDDEN;
-    const errors = validatePatientValues(values);
-    const cpf = normalizeCpf(values.cpf);
-    if (!errors.cpf) {
-      const existing = s.patients.find((p) => normalizeCpf(p.cpf) === cpf);
-      if (existing) {
-        // Fora da clínica não se confirma quem é o paciente: mensagem genérica, sem dados.
-        errors.cpf = existing.organizationIds?.includes(user.organizationId)
-          ? 'Já existe um paciente com este CPF na sua clínica.'
-          : 'Não foi possível cadastrar este CPF. Procure o administrador da sua clínica.';
-      }
-    }
-    if (Object.keys(errors).length) return { ok: false, errors };
-
-    const patient = {
-      id: nextId('patient', s.patients),
-      name: values.name.trim(),
-      email: values.email.trim(),
-      cpf,
-      phone: values.phone?.trim() ?? '',
-      birthDate: values.birthDate || '',
-      organizationIds: [user.organizationId],
-      anamneses: { [user.organizationId]: buildAnamnesis(values, { filledBy: user.dentistId }) },
-    };
-    return commit({ ...s, patients: [...s.patients, patient] }) ? { ok: true, patient } : SAVE_ERROR;
-  }, [commit]);
-
   // Registra ou atualiza a anamnese da SUA clínica para um paciente dentro do escopo.
   const saveAnamnesis = useCallback((user, patientId, values) => {
     const s = stateRef.current;
@@ -275,6 +249,45 @@ export function DataProvider({ children }) {
       ? { ...p, anamneses: { ...p.anamneses, [user.organizationId]: anamnesis } }
       : p));
     return commit({ ...s, patients }) ? { ok: true } : SAVE_ERROR;
+  }, [commit]);
+
+  // ---- Clínicas ------------------------------------------------------------------------------
+
+  // Cadastro público de clínica + primeiro administrador (espelha POST /api/v1/companies do backend).
+  // Erros por campo usam as mesmas chaves da API ("company.cnpj", "admin.email"...).
+  const createCompany = useCallback((values) => {
+    const s = stateRef.current;
+    const errors = validateCompanySignup(values);
+    const cnpj = normalizeCnpj(values.company?.cnpj);
+    if (!errors['company.cnpj'] && s.organizations.some((o) => normalizeCnpj(o.cnpj) === cnpj)) {
+      errors['company.cnpj'] = 'Já existe uma clínica cadastrada com este CNPJ.';
+    }
+    if (!errors['admin.email'] && isEmailTaken(s.users, values.admin.email)) {
+      errors['admin.email'] = 'Este e-mail já está em uso.';
+    }
+    if (Object.keys(errors).length) return { ok: false, errors };
+
+    const company = {
+      id: nextId('clinic', s.organizations),
+      name: values.company.tradeName.trim(),
+      legalName: values.company.legalName.trim(),
+      cnpj,
+      email: values.company.email.trim().toLowerCase(),
+      phone: values.company.phone?.replace(/\D/g, '') || null,
+      createdAt: todayIso(),
+    };
+    const admin = {
+      id: nextId('admin', s.users.filter((u) => u.role === 'admin')),
+      name: values.admin.name.trim(),
+      email: values.admin.email.trim().toLowerCase(),
+      password: values.admin.password,
+      role: 'admin',
+      status: 'active',
+      organizationId: company.id,
+    };
+    return commit({ ...s, organizations: [...s.organizations, company], users: [...s.users, admin] })
+      ? { ok: true, company, admin: { id: admin.id, name: admin.name, email: admin.email, role: admin.role } }
+      : SAVE_ERROR;
   }, [commit]);
 
   // ---- Usuários ------------------------------------------------------------------------------
@@ -296,6 +309,22 @@ export function DataProvider({ children }) {
       ? s.dentists.map((d) => (d.id === target.dentistId ? { ...d, name: updated.name } : d))
       : s.dentists;
     return commit({ ...s, users, patients, dentists }) ? { ok: true, user: updated } : SAVE_ERROR;
+  }, [commit]);
+
+  // O próprio paciente (conta de cliente) altera telefone e nascimento. O nome muda pelo Perfil e o e-mail por
+  // "Alterar e-mail"; o CPF é fixo.
+  const updateOwnPersonalData = useCallback((user, values) => {
+    const s = stateRef.current;
+    if (user?.role !== 'client') return FORBIDDEN;
+    const patient = s.patients.find((p) => p.id === user.patientId);
+    if (!patient) return { ok: false, error: 'Cadastro de paciente não encontrado.' };
+    const birthDate = values.birthDate || '';
+    if (birthDate && (birthDate > todayIso() || birthDate < '1900-01-01')) {
+      return { ok: false, errors: { birthDate: 'Informe uma data de nascimento válida.' } };
+    }
+    const updated = { ...patient, phone: values.phone?.trim() ?? '', birthDate };
+    const patients = s.patients.map((p) => (p.id === patient.id ? updated : p));
+    return commit({ ...s, patients }) ? { ok: true, patient: updated } : SAVE_ERROR;
   }, [commit]);
 
   const createUser = useCallback((admin, values) => {
@@ -327,7 +356,9 @@ export function DataProvider({ children }) {
         email: base.email,
         cpf: normalizeCpf(values.cpf),
         phone: values.phone?.trim() ?? '',
+        birthDate: values.birthDate || '',
         organizationIds: [admin.organizationId],
+        anamneses: {},
       }];
     } else {
       const id = nextId('admin', s.users.filter((u) => u.role === 'admin'));
@@ -336,10 +367,36 @@ export function DataProvider({ children }) {
     return commit({ ...s, users, patients, dentists }) ? { ok: true } : SAVE_ERROR;
   }, [commit]);
 
+  // Recepção/admin: cria a conta de acesso de um paciente da clínica que ainda não tem login, com os dados do
+  // cadastro. O admin só define a senha inicial (e outro e-mail de acesso, se o do cadastro já estiver em uso).
+  const createPatientAccess = useCallback((admin, patientId, values) => {
+    const s = stateRef.current;
+    if (admin?.role !== 'admin') return FORBIDDEN;
+    const patient = s.patients.find((p) => p.id === patientId && p.organizationIds?.includes(admin.organizationId));
+    if (!patient) return { ok: false, error: 'Paciente não encontrado.' };
+    if (s.users.some((u) => u.role === 'client' && u.patientId === patientId)) {
+      return { ok: false, error: 'Este paciente já tem uma conta de acesso.' };
+    }
+    const errors = {};
+    const email = (values.email?.trim() || patient.email).trim();
+    if (values.email?.trim() && !isValidEmail(values.email)) errors.email = 'Informe um e-mail válido.';
+    else if (isEmailTaken(s.users, email)) {
+      errors.email = 'O e-mail do cadastro já é usado por outra conta. Informe outro e-mail de acesso.';
+    }
+    if (getPasswordIssues(values.password).length > 0) errors.password = 'A senha deve ter ao menos 8 caracteres, com letras e números.';
+    if (Object.keys(errors).length) return { ok: false, errors };
+
+    const id = nextId('client', s.users.filter((u) => u.role === 'client'));
+    const user = { id, name: patient.name, email, password: values.password, role: 'client', status: 'active', patientId };
+    return commit({ ...s, users: [...s.users, user] }) ? { ok: true } : SAVE_ERROR;
+  }, [commit]);
+
   const updateUser = useCallback((admin, userId, values) => {
     const s = stateRef.current;
     const target = s.users.find((u) => u.id === userId);
     if (!isUserInAdminScope(admin, target, s.patients)) return FORBIDDEN;
+    // Dados pessoais do cliente: só o próprio paciente altera, pela conta dele.
+    if (target.role === 'client') return { ok: false, error: 'Os dados pessoais do cliente só podem ser alterados pelo próprio paciente, na conta dele.' };
     const errors = validateUserForm({ ...values, role: target.role }, {
       isNew: false, users: s.users, patients: s.patients, editingUser: target,
     });
@@ -384,8 +441,7 @@ export function DataProvider({ children }) {
 
   const value = useMemo(() => ({
     ...state,
-    organizations,
-    createPatient,
+    createCompany,
     saveAnamnesis,
     createReport,
     updateReport,
@@ -394,11 +450,13 @@ export function DataProvider({ children }) {
     updateProcedure,
     setProcedureStatus,
     patchUser,
+    updateOwnPersonalData,
     createUser,
+    createPatientAccess,
     updateUser,
     setUserStatus,
     resetDemoData,
-  }), [state, createPatient, saveAnamnesis, createReport, updateReport, setReportShared, createProcedure, updateProcedure, setProcedureStatus, patchUser, createUser, updateUser, setUserStatus, resetDemoData]);
+  }), [state, createCompany, saveAnamnesis, createReport, updateReport, setReportShared, createProcedure, updateProcedure, setProcedureStatus, patchUser, updateOwnPersonalData, createUser, createPatientAccess, updateUser, setUserStatus, resetDemoData]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

@@ -5,13 +5,15 @@ import { FormField } from '../ui/FormField.jsx';
 import { Input, Select } from '../ui/Input.jsx';
 import { Modal } from '../ui/Modal.jsx';
 import { ROLE_LABELS } from '../../utils/permissions.js';
+import { todayIso } from '../../utils/formatters.js';
 
 // Criar/editar usuário. O cargo só pode ser escolhido na criação. Montar com "key" para reiniciar o estado.
-export function UserFormModal({ mode, initial, onClose, onSubmit }) {
+// lockRole: abre já com o cargo definido (ex.: "Cadastrar paciente" em Admin › Pacientes).
+export function UserFormModal({ mode, initial, onClose, onSubmit, lockRole = false, title, description, submitLabel }) {
   const uid = useId();
   const isNew = mode === 'create';
   const [values, setValues] = useState({
-    role: 'dentist', name: '', email: '', password: '', cro: '', specialty: '', cpf: '', phone: '', ...initial,
+    role: 'dentist', name: '', email: '', password: '', cro: '', specialty: '', cpf: '', phone: '', birthDate: '', ...initial,
   });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -38,24 +40,26 @@ export function UserFormModal({ mode, initial, onClose, onSubmit }) {
       open
       onClose={onClose}
       size="lg"
-      title={isNew ? 'Novo usuário' : 'Editar usuário'}
-      description={isNew ? 'Crie uma conta para a sua organização.' : 'Atualize os dados do usuário.'}
+      title={title ?? (isNew ? 'Novo usuário' : 'Editar usuário')}
+      description={description ?? (isNew ? 'Crie uma conta para a sua organização.' : 'Atualize os dados do usuário.')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" form={`${uid}-form`} loading={saving}>{isNew ? 'Criar usuário' : 'Salvar alterações'}</Button>
+          <Button type="submit" form={`${uid}-form`} loading={saving}>{submitLabel ?? (isNew ? 'Criar usuário' : 'Salvar alterações')}</Button>
         </>
       }
     >
       <form id={`${uid}-form`} onSubmit={handleSubmit} noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {formError && <Alert tone="error" className="sm:col-span-2">{formError}</Alert>}
 
-        <FormField id={id('role')} label="Cargo" error={errors.role}>
-          <Select value={values.role} onChange={set('role')} disabled={!isNew}>
-            {Object.entries(ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </Select>
-        </FormField>
-        <FormField id={id('name')} label="Nome completo" error={errors.name}>
+        {!lockRole && (
+          <FormField id={id('role')} label="Cargo" error={errors.role}>
+            <Select value={values.role} onChange={set('role')} disabled={!isNew}>
+              {Object.entries(ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </Select>
+          </FormField>
+        )}
+        <FormField id={id('name')} label="Nome completo" error={errors.name} className={lockRole ? 'sm:col-span-2' : undefined}>
           <Input value={values.name} onChange={set('name')} autoComplete="off" />
         </FormField>
         <FormField id={id('email')} label="E-mail" error={errors.email} className="sm:col-span-2">
@@ -87,6 +91,11 @@ export function UserFormModal({ mode, initial, onClose, onSubmit }) {
             <FormField id={id('phone')} label="Telefone" optional>
               <Input value={values.phone} onChange={set('phone')} inputMode="tel" />
             </FormField>
+            {isNew && (
+              <FormField id={id('birthDate')} label="Data de nascimento" optional error={errors.birthDate}>
+                <Input type="date" value={values.birthDate} max={todayIso()} onChange={set('birthDate')} />
+              </FormField>
+            )}
           </>
         )}
       </form>

@@ -1,4 +1,4 @@
-import { normalizeCpf } from './formatters.js';
+import { normalizeCpf, todayIso } from './formatters.js';
 
 export function isValidEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(value ?? '').trim());
@@ -44,6 +44,9 @@ export function validateUserForm(values, { isNew, users, patients, editingUser }
 
   if (values.role === 'client') {
     const ignoreId = editingUser?.patientId;
+    if (values.birthDate && (values.birthDate > todayIso() || values.birthDate < '1900-01-01')) {
+      errors.birthDate = 'Informe uma data de nascimento válida.';
+    }
     if (!isCpfShape(values.cpf)) errors.cpf = 'Informe um CPF com 11 dígitos.';
     else if (patients.some((p) => p.id !== ignoreId && normalizeCpf(p.cpf) === normalizeCpf(values.cpf))) {
       errors.cpf = 'Este CPF já está cadastrado.';

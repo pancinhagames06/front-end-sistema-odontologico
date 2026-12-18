@@ -15,8 +15,25 @@ export const dentists = [
   },
 ];
 
-// Organizações fictícias que utilizam o mesmo software.
+// Clínicas fictícias que utilizam o mesmo software. "name" = nome fantasia (exibido no sistema).
+// CNPJs fictícios, mas válidos pelo cálculo da Receita Federal (o 2º é alfanumérico).
 export const organizations = [
-  { id: 'clinic-01', name: 'Clínica Sorriso Central' },
-  { id: 'clinic-02', name: 'Instituto Odonto Vida' },
+  {
+    id: 'clinic-01',
+    name: 'Clínica Sorriso Central',
+    legalName: 'Clínica Sorriso Central Ltda.',
+    cnpj: '47382915000172',
+    email: 'contato@sorrisocentral.test',
+    phone: '1133334444',
+    createdAt: '2026-11-01',
+  },
+  {
+    id: 'clinic-02',
+    name: 'Instituto Odonto Vida',
+    legalName: 'Instituto Odonto Vida S.A.',
+    cnpj: 'OD7V1DA0000150',
+    email: 'contato@odontovida.test',
+    phone: '1144445555',
+    createdAt: '2026-11-03',
+  },
 ];

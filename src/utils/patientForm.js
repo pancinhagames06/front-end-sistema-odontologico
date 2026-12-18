@@ -1,4 +1,3 @@
-import { isCpfShape, isValidEmail } from './validators.js';
 import { todayIso } from './formatters.js';
 
 export const EMPTY_PATIENT_VALUES = {
@@ -54,16 +53,6 @@ export function validateAnamnesisValues(v) {
   if (!['yes', 'no', 'na'].includes(v.pregnancy)) e.pregnancy = 'Informe se o paciente está gestante ou lactante.';
   if (!['no', 'former', 'yes'].includes(v.smoking)) e.smoking = 'Informe o hábito de fumar.';
   return e;
-}
-
-export function validatePatientValues(v) {
-  const e = {};
-  if (!v.name?.trim()) e.name = 'Informe o nome completo.';
-  if (!v.email?.trim()) e.email = 'Informe o e-mail.';
-  else if (!isValidEmail(v.email)) e.email = 'Informe um e-mail válido.';
-  if (!isCpfShape(v.cpf)) e.cpf = 'Informe um CPF com 11 dígitos.';
-  if (v.birthDate && (v.birthDate > todayIso() || v.birthDate < '1900-01-01')) e.birthDate = 'Informe uma data de nascimento válida.';
-  return { ...e, ...validateAnamnesisValues(v) };
 }
 
 // Formulário → registro de anamnese. Textos de detalhe só são guardados quando a resposta é "Sim".

@@ -59,4 +59,15 @@ export const patients = [
       },
     },
   },
+  {
+    // Cadastrado pela recepção antes da primeira consulta: ainda sem conta de acesso e sem anamnese.
+    id: 'patient-03',
+    name: 'Ana Beatriz Ramos',
+    email: 'ana.ramos@email.test',
+    cpf: '22233344405',
+    phone: '(11) 98123-4567',
+    birthDate: '1996-03-11',
+    organizationIds: ['clinic-01'],
+    anamneses: {},
+  },
 ];

@@ -45,6 +45,7 @@ const NAVIGATION = {
   ],
   admin: [
     { label: 'Painel', to: '/admin', match: (p) => p === '/admin' },
+    { label: 'Pacientes', to: '/admin/pacientes', match: startsWithAny('/admin/pacientes') },
     { label: 'Usuários', to: '/admin/usuarios', match: startsWithAny('/admin/usuarios') },
     { label: 'Relatórios', to: '/admin/relatorios', match: startsWithAny('/admin/relatorios') },
     { label: 'Configuração', to: '/configuracoes', match: startsWithAny('/configuracoes') },

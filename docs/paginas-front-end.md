@@ -14,12 +14,12 @@ conteúdo, ações, validações e estados de tela. Back-end e API não fazem pa
 | Tecnologias | React 19, React Router 7, Tailwind CSS 4, ícones Lucide, Vite 6 |
 | Dados | Fictícios (`src/data/`), com alterações salvas no `localStorage` do navegador; o PDF do contrato padrão fica no `IndexedDB` |
 | Perfis | **Dentista**, **Cliente** (paciente) e **Administrador** |
-| Total de páginas | 22 arquivos em `src/pages/` |
+| Total de páginas | 23 arquivos em `src/pages/` |
 | Carregamento | Todas as páginas são carregadas sob demanda (`lazy`), com estado de carregamento enquanto abrem |
 
 ### 1.1 Estrutura comum às páginas autenticadas
 
-Todas as páginas, exceto o Login, são exibidas dentro do `AppLayout`:
+Todas as páginas, exceto o Login e o Cadastro de clínica, são exibidas dentro do `AppLayout`:
 
 - **Cabeçalho escuro fixo** (`AppHeader`): ícone de dente à esquerda (leva ao início do perfil) e menu à direita.
   Em telas pequenas, o menu vira um botão que abre o `MobileMenu` (fecha com Esc ou ao navegar).
@@ -41,7 +41,7 @@ Todas as páginas, exceto o Login, são exibidas dentro do `AppLayout`:
 
 Definida em `src/app/guards.jsx` e `src/utils/permissions.js`:
 
-- `PublicOnly` — o Login só é acessível sem sessão. Quem já está logado é redirecionado para o início do seu perfil
+- `PublicOnly` — o Login e o Cadastro de clínica só são acessíveis sem sessão. Quem já está logado é redirecionado para o início do seu perfil
   (ou para a página que tentou abrir antes do login, se ela for permitida ao seu cargo).
 - `RequireAuth` — sem sessão, redireciona para `/login` guardando a rota pretendida.
 - `RequireRole` — valida o cargo **na rota** (esconder o link do menu não basta). Cargo sem permissão vê a página
@@ -57,9 +57,9 @@ Definida em `src/app/guards.jsx` e `src/utils/permissions.js`:
 | Rota | Página | Perfil |
 |---|---|---|
 | `/login` | Login | Visitante |
+| `/cadastro-clinica` | Cadastro de clínica | Visitante |
 | `/inicio` | Início do dentista | Dentista |
 | `/pacientes` | Pacientes | Dentista |
-| `/pacientes/novo` | Adicionar paciente | Dentista |
 | `/pacientes/:patientId` | Dados do cliente | Dentista |
 | `/pacientes/:patientId/anamnese` | Registrar / atualizar anamnese | Dentista |
 | `/pacientes/:patientId/relatorios` | Relatórios do cliente | Dentista |
@@ -73,6 +73,7 @@ Definida em `src/app/guards.jsx` e `src/utils/permissions.js`:
 | `/cliente/relatorios` | Meus relatórios | Cliente |
 | `/cliente/relatorios/:reportId` | Leitura do relatório (cliente) | Cliente |
 | `/admin` | Painel administrativo | Administrador |
+| `/admin/pacientes` | Pacientes (recepção) | Administrador |
 | `/admin/usuarios` | Usuários | Administrador |
 | `/admin/relatorios` | Relatórios (administrativo) | Administrador |
 | `/configuracoes` | Configurações | Todos os perfis logados |
@@ -110,7 +111,50 @@ O foco vai para o primeiro campo com erro.
 **Modal "Esqueci minha senha"**: pede o e-mail, valida o formato e mostra a confirmação "Solicitação registrada".
 É um fluxo demonstrativo: nenhum e-mail é enviado.
 
+- Link **Cadastre sua clínica** (abaixo do formulário) → `/cadastro-clinica`.
+- Vindo do cadastro de clínica, mostra o aviso **"Clínica cadastrada"** e já preenche o e-mail do administrador.
+
 **Após o login:** o redirecionamento por cargo é feito automaticamente pela rota pública.
+
+### 3.2 Cadastro de clínica — `/cadastro-clinica`
+
+**Arquivo:** `src/pages/CompanySignupPage.jsx` · **Título da aba:** Cadastrar clínica · **Backend:** `POST /api/v1/companies`
+
+**Objetivo:** uma clínica nova se cadastra sozinha e cria a conta do seu primeiro administrador.
+
+**Conteúdo**
+- **Dados da clínica**: Razão social (até 150), Nome fantasia (até 120, é o nome exibido no sistema), **CNPJ**,
+  Telefone (opcional) e E-mail da clínica.
+- **Administrador da clínica**: Nome completo, E-mail de acesso (login), Senha e Confirmar senha, com a lista de
+  requisitos da senha atualizada enquanto se digita.
+- Link *Já tem conta? Entrar*.
+
+**CNPJ**
+- Aceita o formato **numérico** e o **alfanumérico** (Receita Federal, desde julho de 2026): 12 posições com
+  números e letras + 2 dígitos verificadores numéricos.
+- Máscara automática `AA.AAA.AAA/AAAA-00`, com letras convertidas para maiúsculas; letras não entram nos dígitos
+  finais.
+- Ícone verde quando os dígitos verificadores conferem (também anunciado para leitores de tela).
+- Validação pelo cálculo oficial (módulo 11, valor ASCII − 48), igual no front (`src/utils/cnpj.js`) e no backend.
+
+**Validações e mensagens**
+| Situação | Mensagem |
+|---|---|
+| CNPJ vazio | Informe o CNPJ. |
+| CNPJ com dígito errado ou formato inválido | CNPJ inválido. Confira os números e os dígitos verificadores. |
+| CNPJ já cadastrado | Já existe uma clínica cadastrada com este CNPJ. |
+| E-mail do administrador em uso | Este e-mail já está em uso. |
+| Senha fora da regra | A senha deve ter pelo menos 8 caracteres. / … uma letra. / … um número. |
+| Confirmação diferente | As senhas não conferem. |
+| Telefone incompleto | Informe o telefone com DDD (10 ou 11 dígitos). |
+
+As chaves dos erros seguem o contrato da API (`company.cnpj`, `admin.email`…), para a integração com o backend.
+
+**Após cadastrar:** volta ao Login com o aviso "Clínica cadastrada" e o e-mail preenchido. O administrador entra
+e vê o painel da clínica nova (sem dentistas, pacientes ou relatórios) e só os usuários dela.
+
+> Nesta versão do front, o cadastro usa a camada de dados demonstrativa (navegador). O backend já implementa o
+> mesmo contrato; a troca acontece na etapa de integração.
 
 ---
 
@@ -136,7 +180,8 @@ O foco vai para o primeiro campo com erro.
 **Objetivo:** encontrar um paciente e acessar seus dados.
 
 **Conteúdo**
-- Trilha de navegação (Início › Pacientes), título "Encontre seu paciente" e botão **Adicionar paciente**.
+- Trilha de navegação (Início › Pacientes) e título "Encontre seu paciente". O dentista **não cadastra** pacientes: o
+  cadastro é feito pela recepção (administrador) em 6.4, antes da consulta.
 - Cartão **Buscar paciente**: busca por nome, e-mail ou CPF (com ou sem pontuação; sem diferenciar acentos e
   maiúsculas).
 - Lista **Pacientes cadastrados** com contador e botão *Limpar busca* quando há busca ativa. Cada item leva aos dados
@@ -144,32 +189,25 @@ O foco vai para o primeiro campo com erro.
 
 **Estados vazios**
 - Busca sem resultado: "Nenhum paciente encontrado" + botão *Ver todos os pacientes*.
-- Clínica sem pacientes: "Nenhum paciente cadastrado" + botão *Adicionar paciente*.
+- Clínica sem pacientes: "Nenhum paciente cadastrado", explicando que a recepção faz o cadastro.
 
-### 4.3 Adicionar paciente — `/pacientes/novo`
+### 4.3 Campos da anamnese
 
-**Arquivo:** `src/pages/CreatePatientPage.jsx` (usa `PatientForm` em modo `create`) · **Título:** Adicionar paciente
+O dentista não cadastra mais pacientes (D20): quem cadastra é a recepção (6.4). Esta seção descreve os campos da
+anamnese, que o dentista registra na tela 4.5 na primeira consulta.
 
-**Objetivo:** cadastrar dados pessoais e anamnese para o primeiro atendimento.
-
-**Seções do formulário**
-1. **Dados pessoais** — Nome completo, E-mail, CPF, Telefone (opcional), Data de nascimento (opcional).
-2. **Anamnese: queixa e histórico de saúde** — queixa principal; está em tratamento médico? (com detalhes);
+**Seções**
+1. **Anamnese: queixa e histórico de saúde** — queixa principal; está em tratamento médico? (com detalhes);
    condições de saúde (múltipla escolha) e outras condições; usa medicamentos? (com detalhes); tem alergias? (com
    detalhes); gestante ou lactante?; fuma?; cirurgias ou internações anteriores.
-3. **Anamnese: histórico odontológico** — última consulta, escovação, fio dental, sintomas ou hábitos relatados e
+2. **Anamnese: histórico odontológico** — última consulta, escovação, fio dental, sintomas ou hábitos relatados e
    observações adicionais.
 
 **Regras**
 - As perguntas críticas (tratamento, medicamentos, alergias, gestação, tabagismo) **não têm resposta padrão**: deixar
   em branco não equivale a "não". Quando a resposta é "Sim", o campo de detalhes passa a ser obrigatório.
-- CPF: 11 dígitos (apenas formato; os dados são fictícios). Data de nascimento não pode ser futura nem anterior a 1900.
-- CPF duplicado na própria clínica gera mensagem específica; em outra clínica, mensagem genérica (não revela o paciente).
-- O paciente é vinculado automaticamente à clínica do dentista logado. Não é criado login para ele.
 - Erros: alerta "Não foi possível salvar" com a quantidade de campos destacados; foco no primeiro campo com erro.
 - **Cancelar** com dados preenchidos abre a confirmação "Descartar as informações?".
-
-**Após salvar:** vai para *Dados do cliente* com o aviso "Paciente cadastrado com sucesso."
 
 ### 4.4 Dados do cliente — `/pacientes/:patientId`
 
@@ -179,7 +217,8 @@ O foco vai para o primeiro campo com erro.
 
 **Conteúdo**
 - Trilha (Pacientes › Dados do cliente).
-- **Informações pessoais**: nome, e-mail, CPF formatado, telefone e data de nascimento com idade.
+- **Informações pessoais**: nome, e-mail, CPF formatado, telefone e data de nascimento com idade. Somente leitura:
+  só o próprio paciente altera esses dados, pela conta dele.
 - **Anamnese** (somente a registrada pela clínica do dentista):
   - Bloco **Pontos de atenção informados pelo paciente** em destaque (alergias, condições, medicamentos, tratamento,
     gestação).
@@ -189,7 +228,7 @@ O foco vai para o primeiro campo com erro.
   *Novo procedimento*.
 - Cartão **Relatórios deste cliente** → botão *Acessar relatórios*.
 
-**Avisos de retorno:** "Paciente cadastrado com sucesso." ou "Anamnese salva com sucesso.", conforme a origem.
+**Aviso de retorno:** "Anamnese salva com sucesso."
 
 **Sem permissão ou paciente inexistente:** "Paciente não encontrado ou indisponível" + botão *Buscar pacientes*
 (a mesma mensagem é usada em todas as páginas de paciente, para não revelar se o registro existe).
@@ -202,9 +241,10 @@ O foco vai para o primeiro campo com erro.
 
 **Conteúdo:** trilha (Pacientes › Dados do cliente › Anamnese); título *Registrar anamnese* ou *Atualizar anamnese*
 (se já existir); cartão de identificação do paciente; as duas seções de anamnese descritas em 4.3, já preenchidas
-quando houver registro anterior.
+quando houver registro anterior. Paciente recém-cadastrado pela recepção chega sem anamnese ("Anamnese não
+registrada" em 4.4).
 
-**Regras:** mesmas validações da anamnese em 4.3. A anamnese é dado de saúde e fica restrita aos dentistas da clínica
+**Regras:** as da seção 4.3. A anamnese é dado de saúde e fica restrita aos dentistas da clínica
 (administrador e cliente não acessam).
 
 **Após salvar:** volta para *Dados do cliente* com "Anamnese salva com sucesso."
@@ -413,7 +453,7 @@ só então exibir.
 **Arquivo:** `src/pages/AdminDashboardPage.jsx` · **Título:** Painel administrativo
 
 **Conteúdo**
-- Subtítulo com o nome da organização.
+- Subtítulo com o nome da clínica e o **CNPJ** formatado.
 - Três indicadores: **Dentistas**, **Pacientes** e **Relatórios** da organização.
 - **Relatórios recentes**: os 5 mais recentes, com paciente e dentista (levam a `/admin/relatorios`).
 - Cartão **Gerenciar**: número de contas ativas na organização e botões *Gerenciar usuários* e *Ver relatórios*.
@@ -429,11 +469,13 @@ só então exibir.
 - **Filtros**: busca por nome ou e-mail, *Cargo* e *Status* (Ativo / Desativado), com *Limpar filtros*.
 - Lista com foto/iniciais, nome, e-mail, selo do cargo e selo do status, e os botões *Editar* e *Desativar*/*Reativar*.
   O administrador não pode desativar a própria conta (botão desabilitado).
+- **Clientes não têm *Editar***: no lugar aparece "Dados alterados pelo paciente". Só o próprio paciente altera os
+  dados pessoais, em Configurações (7.1). Paciente sem conta: o administrador cria a conta e o paciente corrige.
 
 **Modal Novo / Editar usuário**
 - Campos: Cargo (só na criação), Nome completo, E-mail e Senha inicial (só na criação).
 - Dentista: Registro profissional (CRO) e Especialidade.
-- Cliente: CPF e Telefone (opcional).
+- Cliente (só na criação): CPF e Telefone (opcional).
 
 **Validações**
 | Campo | Regra |
@@ -466,6 +508,32 @@ consegue entrar no sistema. Mensagens de sucesso aparecem no topo da página.
 
 ---
 
+### 6.4 Pacientes (recepção) — `/admin/pacientes`
+
+**Arquivo:** `src/pages/AdminPatientsPage.jsx` (usa `UserFormModal`) · **Título:** Pacientes
+
+**Objetivo:** a recepção (administrador) cadastra o paciente **antes da consulta** e confere se ele já está
+cadastrado (D20). Assim o paciente chega ao consultório com o cadastro feito e o dentista só registra a anamnese.
+
+**Conteúdo**
+- Botão **Cadastrar paciente**: abre o formulário de cliente (sem o campo Cargo) com Nome completo, E-mail, Senha
+  inicial, CPF, Telefone (opcional) e Data de nascimento (opcional). Cria o cadastro do paciente na clínica e a conta de
+  acesso dele.
+- **Busca** por nome ou parte do CPF e filtro **Acesso** (Todos, Com acesso, Sem acesso), com *Limpar filtros*.
+- Lista com **só o necessário** para saber se o paciente já existe: nome, CPF mascarado (`***.333.444-**`) e selo
+  *Com acesso* / *Sem acesso*. Não mostra e-mail, telefone, nascimento, anamnese nem relatórios (LGPD).
+- Paciente *Sem acesso* (cadastrado antes deste fluxo): botão **Criar acesso**, que pede só a senha inicial (e,
+  opcionalmente, outro e-mail de acesso se o do cadastro já for usado por outra conta).
+
+**Validações:** as do cadastro de cliente em 6.2 (CPF já cadastrado → "Este CPF já está cadastrado.": confira na lista
+e use *Criar acesso*); data de nascimento entre 1900 e hoje; senha com 8 caracteres, letras e números.
+
+**Mensagens:** "Fulano foi cadastrado(a). O paciente já pode entrar com o e-mail e a senha inicial." / "Acesso criado
+para Fulano. Ele entra com o e-mail do cadastro e a senha inicial."
+
+**Dados de demonstração:** a paciente *Ana Beatriz Ramos* (clínica 1) vem sem acesso e sem anamnese, para mostrar o
+fluxo. Se ela não aparecer, use *Restaurar dados de demonstração* na tela de login.
+
 ## 7. Páginas comuns
 
 ### 7.1 Configurações — `/configuracoes`
@@ -477,6 +545,7 @@ Seções independentes, cada uma com seu botão e sua mensagem de retorno:
 | Seção | Conteúdo | Validações |
 |---|---|---|
 | **Perfil** | Foto (alterar, remover, prévia antes de salvar), Nome, Cargo e E-mail (somente leitura) | Nome obrigatório; imagem JPG/PNG/WebP de até 5 MB (reduzida para 256×256) |
+| **Dados pessoais** (só cliente) | CPF (somente leitura: "O CPF não pode ser alterado."), Telefone e Data de nascimento. Só o próprio paciente altera estes dados; as clínicas que o atendem passam a ver os dados novos. O nome muda em *Perfil* e o e-mail em *Alterar e-mail* | Nascimento entre 1900 e hoje |
 | **Contrato padrão** (só dentista) | PDF do contrato usado nos relatórios e nos procedimentos: enviar, imprimir, abrir em nova aba, substituir e remover (com confirmação) | Somente PDF, até 10 MB |
 | **Alterar e-mail** | E-mail atual, Novo e-mail, Senha para confirmar | Formato válido, diferente do atual, senha correta |
 | **Alterar senha** | Senha atual, Nova senha, Confirmar nova senha, lista de requisitos atualizada enquanto se digita | Senha atual correta; mínimo de 8 caracteres com letra e número; confirmação igual |
@@ -519,6 +588,14 @@ permissão para acessar esta página." e botão *Voltar ao início*.
 
 ## 9. Fluxos principais
 
+**Recepção — antes da consulta (D20)**
+`/admin/pacientes` → buscar por nome ou CPF → se não existir, *Cadastrar paciente* (dados + senha inicial); se existir
+sem acesso, *Criar acesso*.
+
+**Dentista — primeira consulta**
+`/pacientes` → buscar → *Acessar paciente* → "Anamnese não registrada" → *Registrar anamnese* → segue o fluxo de
+relatórios.
+
 **Dentista — configuração inicial**
 `/configuracoes` → *Contrato padrão* → *Enviar PDF do contrato*.
 
@@ -535,7 +612,8 @@ acompanhamento → *Concluir procedimento*.
 `/login` → `/cliente` → *Meus relatórios* → filtros → leitura do relatório.
 
 **Administrador — gestão**
-`/login` → `/admin` → *Gerenciar usuários* (criar/editar/desativar) → *Ver relatórios* (metadados).
+`/login` → `/admin` → *Pacientes* (cadastro) → *Gerenciar usuários* (criar/editar/desativar) → *Ver relatórios*
+(metadados).
 
 ---
 
@@ -543,8 +621,9 @@ acompanhamento → *Concluir procedimento*.
 
 | Informação | Dentista | Cliente | Administrador |
 |---|---|---|---|
-| Lista de pacientes | da sua clínica | — | só contagem |
-| Dados pessoais do paciente | da sua clínica | — | via conta de usuário |
+| Lista de pacientes | da sua clínica | — | nome, CPF mascarado e se tem acesso |
+| Dados pessoais do paciente | da sua clínica (leitura) | os próprios (altera) | informa no cadastro, não altera depois |
+| Cadastrar paciente | — | — | sim (recepção) |
 | Anamnese | da sua clínica | — | — |
 | Conteúdo do relatório | da sua clínica | próprio e compartilhado | — |
 | Metadados do relatório | da sua clínica | próprio e compartilhado | da sua organização |

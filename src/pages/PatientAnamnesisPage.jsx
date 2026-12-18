@@ -40,7 +40,7 @@ export default function PatientAnamnesisPage() {
       />
       <div className="space-y-6">
         <PatientIdentityCard patient={patient} />
-        <PatientForm mode="anamnesis" initialValues={anamnesisToValues(current)} onSubmit={handleSubmit} onCancel={() => navigate(detailsPath)} />
+        <PatientForm initialValues={anamnesisToValues(current)} onSubmit={handleSubmit} onCancel={() => navigate(detailsPath)} />
       </div>
     </>
   );

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Plus, SearchX, Users } from 'lucide-react';
+import { SearchX, Users } from 'lucide-react';
 import { PatientListItem, PatientSearch } from '../components/patients/PatientSearch.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
-import { Button, ButtonLink } from '../components/ui/Button.jsx';
+import { Button } from '../components/ui/Button.jsx';
 import { Card } from '../components/ui/Card.jsx';
 import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { PageHeader } from '../components/ui/PageHeader.jsx';
@@ -28,13 +28,7 @@ export default function PatientsPage() {
       <PageHeader
         breadcrumb={[{ label: 'Início', to: '/inicio' }, { label: 'Pacientes' }]}
         title="Encontre seu paciente"
-        subtitle="Pesquise para acessar os dados e os relatórios do paciente."
-        actions={
-          <ButtonLink to="/pacientes/novo" className="w-full sm:w-auto">
-            <Plus aria-hidden="true" className="size-4" />
-            Adicionar paciente
-          </ButtonLink>
-        }
+        subtitle="Pesquise para acessar os dados, a anamnese e os relatórios. O cadastro é feito pela recepção."
       />
 
       <div className="space-y-8">
@@ -66,8 +60,7 @@ export default function PatientsPage() {
                 <EmptyState
                   icon={Users}
                   title="Nenhum paciente cadastrado"
-                  description="Quando houver pacientes vinculados à sua clínica, eles aparecerão aqui."
-                  action={<ButtonLink to="/pacientes/novo">Adicionar paciente</ButtonLink>}
+                  description="Os pacientes são cadastrados pela recepção (administrador da clínica) e aparecem aqui."
                 />
               )}
             </Card>

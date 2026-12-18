@@ -1,26 +1,21 @@
 import { useId, useState } from 'react';
 import { Alert } from '../ui/Alert.jsx';
 import { Button } from '../ui/Button.jsx';
-import { Card } from '../ui/Card.jsx';
-import { FormField } from '../ui/FormField.jsx';
-import { Input } from '../ui/Input.jsx';
 import { Modal } from '../ui/Modal.jsx';
 import { AnamnesisFields } from './AnamnesisFields.jsx';
-import { EMPTY_PATIENT_VALUES, validateAnamnesisValues, validatePatientValues } from '../../utils/patientForm.js';
-import { todayIso } from '../../utils/formatters.js';
+import { EMPTY_PATIENT_VALUES, validateAnamnesisValues } from '../../utils/patientForm.js';
 
 // Ordem visual dos campos (o foco vai para o primeiro com erro).
 const FIELD_ORDER = [
-  'name', 'email', 'cpf', 'phone', 'birthDate', 'chiefComplaint',
+  'chiefComplaint',
   'medicalTreatment', 'medicalTreatmentDetails', 'medications', 'medicationsDetails',
   'allergies', 'allergiesDetails', 'pregnancy', 'smoking',
 ];
 
-// mode="create": dados pessoais + anamnese.  mode="anamnesis": só a anamnese de um paciente existente.
+// Anamnese de um paciente já cadastrado (o cadastro é feito pela recepção/admin).
 // onSubmit(values) → { ok, error?, errors? } ; onCancel() volta sem salvar.
-export function PatientForm({ mode = 'create', initialValues = EMPTY_PATIENT_VALUES, onSubmit, onCancel }) {
+export function PatientForm({ initialValues = EMPTY_PATIENT_VALUES, onSubmit, onCancel }) {
   const uid = useId();
-  const isCreate = mode === 'create';
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
@@ -39,7 +34,7 @@ export function PatientForm({ mode = 'create', initialValues = EMPTY_PATIENT_VAL
   async function handleSubmit(event) {
     event.preventDefault();
     setSubmitError('');
-    const local = isCreate ? validatePatientValues(values) : validateAnamnesisValues(values);
+    const local = validateAnamnesisValues(values);
     if (Object.keys(local).length) {
       showErrors(local);
       return;
@@ -54,33 +49,10 @@ export function PatientForm({ mode = 'create', initialValues = EMPTY_PATIENT_VAL
   }
 
   const errorCount = Object.keys(errors).length;
-  const submitLabel = isCreate ? 'Cadastrar paciente' : 'Salvar anamnese';
+  const submitLabel = 'Salvar anamnese';
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
-      {isCreate && (
-        <Card as="section" aria-labelledby={`${uid}-personal-title`}>
-          <h2 id={`${uid}-personal-title`} className="text-lg font-semibold text-ink">Dados pessoais</h2>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField id={`${uid}-name`} label="Nome completo" error={errors.name} className="sm:col-span-2">
-              <Input value={values.name} onChange={(e) => set('name', e.target.value)} autoComplete="off" maxLength={120} />
-            </FormField>
-            <FormField id={`${uid}-email`} label="E-mail" error={errors.email}>
-              <Input type="email" value={values.email} onChange={(e) => set('email', e.target.value)} autoComplete="off" />
-            </FormField>
-            <FormField id={`${uid}-cpf`} label="CPF" error={errors.cpf} hint="Com ou sem pontuação. Use dados fictícios.">
-              <Input value={values.cpf} onChange={(e) => set('cpf', e.target.value)} inputMode="numeric" autoComplete="off" />
-            </FormField>
-            <FormField id={`${uid}-phone`} label="Telefone" optional>
-              <Input type="tel" value={values.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="off" />
-            </FormField>
-            <FormField id={`${uid}-birthDate`} label="Data de nascimento" optional error={errors.birthDate}>
-              <Input type="date" value={values.birthDate} max={todayIso()} onChange={(e) => set('birthDate', e.target.value)} />
-            </FormField>
-          </div>
-        </Card>
-      )}
-
       <AnamnesisFields uid={uid} values={values} errors={errors} set={set} />
 
       {(submitError || errorCount > 0) && (

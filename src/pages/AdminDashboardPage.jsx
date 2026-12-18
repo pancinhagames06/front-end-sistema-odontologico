@@ -9,6 +9,7 @@ import { useAuth } from '../hooks/useAuth.js';
 import { useData } from '../hooks/useData.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { isUserInAdminScope } from '../utils/permissions.js';
+import { formatCnpj } from '../utils/cnpj.js';
 import { getReportsForAdmin, sortReportsByDateDesc } from '../utils/reportAccess.js';
 
 function Stat({ icon: Icon, label, value }) {
@@ -43,7 +44,11 @@ export default function AdminDashboardPage() {
     <>
       <PageHeader
         title="Painel administrativo"
-        subtitle={`Acompanhe os dados de ${organization?.name ?? 'sua organização'}.`}
+        subtitle={
+          organization?.cnpj
+            ? `Acompanhe os dados de ${organization.name} · CNPJ ${formatCnpj(organization.cnpj)}.`
+            : `Acompanhe os dados de ${organization?.name ?? 'sua organização'}.`
+        }
       />
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat icon={Stethoscope} label="Dentistas" value={stats.dentists} />

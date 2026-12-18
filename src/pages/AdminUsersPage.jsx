@@ -129,8 +129,13 @@ export default function AdminUsersPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    <Button variant="secondary" size="sm" onClick={() => setModal({ mode: 'edit', user: u })} aria-label={`Editar ${u.name}`}>Editar</Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {u.role === 'client' ? (
+                      // Dados pessoais do cliente: só o próprio paciente altera, na conta dele.
+                      <p className="text-sm text-muted">Dados alterados pelo paciente</p>
+                    ) : (
+                      <Button variant="secondary" size="sm" onClick={() => setModal({ mode: 'edit', user: u })} aria-label={`Editar ${u.name}`}>Editar</Button>
+                    )}
                     <Button
                       variant="secondary"
                       size="sm"

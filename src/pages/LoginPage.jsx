@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { users as demoUsers } from '../data/users.js';
 import { Alert } from '../components/ui/Alert.jsx';
@@ -74,11 +75,14 @@ export default function LoginPage() {
   usePageTitle('Entrar');
   const { login } = useAuth();
   const { resetDemoData } = useData();
+  const location = useLocation();
+  // Vindo do cadastro de clínica: mostra a confirmação e já preenche o e-mail do administrador.
+  const signup = location.state?.signup;
   const uid = useId();
   const emailId = `${uid}-email`;
   const passwordId = `${uid}-password`;
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(signup?.email ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
@@ -123,6 +127,11 @@ export default function LoginPage() {
 
         <Card>
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
+            {signup && !formError && (
+              <Alert tone="success" title="Clínica cadastrada">
+                {signup.clinic} está pronta. Entre com a senha que você acabou de criar.
+              </Alert>
+            )}
             {formError && <Alert tone="error">{formError}</Alert>}
 
             <FormField id={emailId} label="E-mail" error={errors.email}>
@@ -152,6 +161,11 @@ export default function LoginPage() {
             </p>
           </form>
         </Card>
+
+        <p className="mt-5 text-center text-sm text-muted">
+          Sua clínica ainda não usa o sistema?{' '}
+          <Link to="/cadastro-clinica" className="font-medium text-ink underline underline-offset-4">Cadastre sua clínica</Link>
+        </p>
 
         <details className="mt-5 rounded-card border border-line bg-surface px-5 py-3 text-sm">
           <summary className="cursor-pointer font-medium text-ink">Contas de demonstração</summary>

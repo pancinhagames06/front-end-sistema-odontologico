@@ -5,9 +5,9 @@ import { LoadingState } from '../components/ui/EmptyState.jsx';
 
 // Páginas carregadas sob demanda (o estado de carregamento é o fallback do Suspense).
 const LoginPage = lazy(() => import('../pages/LoginPage.jsx'));
+const CompanySignupPage = lazy(() => import('../pages/CompanySignupPage.jsx'));
 const HomePage = lazy(() => import('../pages/HomePage.jsx'));
 const PatientsPage = lazy(() => import('../pages/PatientsPage.jsx'));
-const CreatePatientPage = lazy(() => import('../pages/CreatePatientPage.jsx'));
 const PatientDetailsPage = lazy(() => import('../pages/PatientDetailsPage.jsx'));
 const PatientAnamnesisPage = lazy(() => import('../pages/PatientAnamnesisPage.jsx'));
 const PatientReportsPage = lazy(() => import('../pages/PatientReportsPage.jsx'));
@@ -22,6 +22,7 @@ const ClientReportsPage = lazy(() => import('../pages/ClientReportsPage.jsx'));
 const ClientReportDetailsPage = lazy(() => import('../pages/ClientReportDetailsPage.jsx'));
 const AdminDashboardPage = lazy(() => import('../pages/AdminDashboardPage.jsx'));
 const AdminUsersPage = lazy(() => import('../pages/AdminUsersPage.jsx'));
+const AdminPatientsPage = lazy(() => import('../pages/AdminPatientsPage.jsx'));
 const AdminReportsPage = lazy(() => import('../pages/AdminReportsPage.jsx'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage.jsx'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage.jsx'));
@@ -35,6 +36,7 @@ export function AppRoutes() {
     <Suspense fallback={<LoadingState fullScreen />}>
       <Routes>
         <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
+        <Route path="/cadastro-clinica" element={<PublicOnly><CompanySignupPage /></PublicOnly>} />
 
         <Route element={<RequireAuth />}>
           <Route path="/" element={<HomeRedirect />} />
@@ -42,7 +44,6 @@ export function AppRoutes() {
           <Route element={<RequireRole roles={DENTIST} />}>
             <Route path="/inicio" element={<HomePage />} />
             <Route path="/pacientes" element={<PatientsPage />} />
-            <Route path="/pacientes/novo" element={<CreatePatientPage />} />
             <Route path="/pacientes/:patientId" element={<PatientDetailsPage />} />
             <Route path="/pacientes/:patientId/anamnese" element={<PatientAnamnesisPage />} />
             <Route path="/pacientes/:patientId/relatorios" element={<PatientReportsPage />} />
@@ -63,6 +64,7 @@ export function AppRoutes() {
           <Route element={<RequireRole roles={ADMIN} />}>
             <Route path="/admin" element={<AdminDashboardPage />} />
             <Route path="/admin/usuarios" element={<AdminUsersPage />} />
+            <Route path="/admin/pacientes" element={<AdminPatientsPage />} />
             <Route path="/admin/relatorios" element={<AdminReportsPage />} />
           </Route>
 
